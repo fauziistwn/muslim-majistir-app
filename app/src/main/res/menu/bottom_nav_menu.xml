@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/navigation_prayer"
+        android:icon="@android:drawable/ic_menu_today"
+        android:title="Jadwal Sholat" />
+
+    <item
+        android:id="@+id/navigation_calendar"
+        android:icon="@android:drawable/ic_menu_my_calendar"
+        android:title="Hijriah" />
+
+    <item
+        android:id="@+id/navigation_compass"
+        android:icon="@android:drawable/ic_menu_compass"
+        android:title="Kiblat" />
+
+    <item
+        android:id="@+id/navigation_map"
+        android:icon="@android:drawable/ic_menu_mapmode"
+        android:title="Peta" />
+</menu>
