@@ -1,9 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Base application theme. -->
-    <style name="Base.Theme.MuslimMajistir" parent="Theme.Material3.DayNight.NoActionBar">
-        <!-- Customize your light theme here. -->
-        <!-- <item name="colorPrimary">@color/my_light_primary</item> -->
-    </style>
+    <style name="Theme.MuslimMajistir" parent="Theme.Material3.DayNight.NoActionBar">
+        <!-- Primary Brand -->
+        <item name="colorPrimary">@color/primary_emerald</item>
+        <item name="colorOnPrimary">@color/surface_light</item>
+        <item name="colorPrimaryContainer">@color/primary_container_light</item>
+        <item name="colorOnPrimaryContainer">@color/on_primary_container_light</item>
 
-    <style name="Theme.MuslimMajistir" parent="Base.Theme.MuslimMajistir" />
+        <!-- Secondary Brand (Emas) -->
+        <item name="colorSecondary">@color/secondary_gold</item>
+        <item name="colorOnSecondary">@color/surface_light</item>
+        <item name="colorSecondaryContainer">@color/secondary_container_light</item>
+        <item name="colorOnSecondaryContainer">@color/on_secondary_container_light</item>
+
+        <!-- Background & Surface -->
+        <item name="android:colorBackground">@color/bg_light</item>
+        <item name="colorSurface">@color/surface_light</item>
+        <item name="colorOnSurface">@color/text_primary_light</item>
+
+        <!-- Status Bar -->
+        <item name="android:statusBarColor">@color/primary_forest_dark</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
 </resources>
