@@ -1,5 +1,8 @@
 package com.example.muslimmajistir.ui.prayer
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -7,23 +10,54 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.recyclerview.widget.LinearLayoutManager
+import com.example.muslimmajistir.api.ApiConfig
 import com.example.muslimmajistir.data.model.NotificationMode
 import com.example.muslimmajistir.data.model.PrayerItem
+import com.example.muslimmajistir.data.preferences.PreferenceManager
 import com.example.muslimmajistir.databinding.FragmentPrayerBinding
+import com.example.muslimmajistir.model.AladhanTimingsResponse
+import com.example.muslimmajistir.utils.AdhanNotificationHelper
+import com.example.muslimmajistir.utils.LocationHelper
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import retrofit2.Call
+import retrofit2.Callback
+import retrofit2.Response
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 
 class PrayerFragment : Fragment() {
 
     private var _binding: FragmentPrayerBinding? = null
     private val binding get() = _binding!!
 
-    private var totalSeconds = 1 * 3600 + 24 * 60 + 15
-    private val handler = Handler(Looper.getMainLooper())
-    private lateinit var countdownRunnable: Runnable
+    private lateinit var locationHelper: LocationHelper
+    private lateinit var preferenceManager: PreferenceManager
+    private lateinit var notificationHelper: AdhanNotificationHelper
     private lateinit var adapter: PrayerAdapter
-    private lateinit var prayerList: List<PrayerItem>
+    private var prayerList = mutableListOf<PrayerItem>()
+
+    private var userLat = -6.9175
+    private var userLng = 107.6191
+
+    private val handler = Handler(Looper.getMainLooper())
+    private var countdownRunnable: Runnable? = null
+    private var targetNextPrayerTimeMillis: Long = 0
+    private var nextPrayerName: String = ""
+
+    private val requestPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        if (!isGranted) {
+            Toast.makeText(requireContext(), "Izin notifikasi dibutuhkan untuk suara Adzan", Toast.LENGTH_SHORT).show()
+        }
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -36,27 +70,187 @@ class PrayerFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
+        locationHelper = LocationHelper(requireContext())
+        preferenceManager = PreferenceManager(requireContext())
+        notificationHelper = AdhanNotificationHelper(requireContext())
+
+        checkNotificationPermission()
         setupRecyclerView()
-        startLiveCountdown()
+
+        locationHelper.getUserLocation { lat, lng, isSuccess ->
+            userLat = lat
+            userLng = lng
+            binding.tvLocation.text = if (isSuccess) "Lokasi Pengguna Aktif" else "Bandung, West Java"
+            fetchRealPrayerTimes()
+        }
+    }
+
+    private fun checkNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED
+            ) {
+                requestPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
     }
 
     private fun setupRecyclerView() {
-        prayerList = listOf(
-            PrayerItem("1", "Fajr", "Dawn", "04:38", android.R.drawable.ic_menu_today, isActive = false, notificationMode = NotificationMode.NOTIFICATION),
-            PrayerItem("2", "Dhuhr", "Midday", "11:56", android.R.drawable.ic_menu_day, isActive = false, notificationMode = NotificationMode.NOTIFICATION),
-            PrayerItem("3", "Asr", "Afternoon", "15:08", android.R.drawable.ic_menu_day, isActive = false, notificationMode = NotificationMode.SILENT),
-            PrayerItem("4", "Maghrib", "Sunset • Upcoming", "17:58", android.R.drawable.ic_menu_agenda, isActive = true, notificationMode = NotificationMode.ALARM),
-            PrayerItem("5", "Isha", "Night", "19:07", android.R.drawable.ic_menu_recent_history, isActive = false, notificationMode = NotificationMode.OFF)
-        )
-
         adapter = PrayerAdapter(prayerList) { item, position ->
             showNotificationDialog(item, position)
         }
-
         binding.rvPrayerTimes.apply {
             layoutManager = LinearLayoutManager(requireContext())
             adapter = this@PrayerFragment.adapter
         }
+    }
+
+    // Deteksi otomatis label zona waktu Indonesia (WIB / WITA / WIT)
+    private fun getLocalTimezoneLabel(): String {
+        val tz = TimeZone.getDefault()
+        val tzId = tz.id
+
+        return when {
+            tzId.contains("Jakarta") || tzId.contains("Pontianak") || tz.rawOffset == 7 * 3600 * 1000 -> "WIB"
+            tzId.contains("Makassar") || tzId.contains("Ujung_Pandang") || tz.rawOffset == 8 * 3600 * 1000 -> "WITA"
+            tzId.contains("Jayapura") || tz.rawOffset == 9 * 3600 * 1000 -> "WIT"
+            else -> tz.getDisplayName(false, TimeZone.SHORT, Locale.getDefault())
+        }
+    }
+
+    private fun fetchRealPrayerTimes() {
+        val dateFormat = SimpleDateFormat("dd-MM-yyyy", Locale.getDefault())
+        val todayStr = dateFormat.format(Date())
+
+        // Memanggil API dengan method = 20 (Metode Standar Kemenag RI)
+        ApiConfig.getApiService().getTimingsByCoordinates(todayStr, userLat, userLng, 20)
+            .enqueue(object : Callback<AladhanTimingsResponse> {
+                override fun onResponse(
+                    call: Call<AladhanTimingsResponse>,
+                    response: Response<AladhanTimingsResponse>
+                ) {
+                    if (_binding == null) return
+                    if (response.isSuccessful && response.body() != null) {
+                        val data = response.body()!!.data
+                        val timings = data.timings
+                        val hijri = data.date.hijri
+
+                        binding.tvHijriDate.text = "${hijri.day} ${hijri.month.en} ${hijri.year} H"
+
+                        val rawList = listOf(
+                            PrayerItem("1", "Imsak", "Pre-Dawn", cleanTime(timings.imsak ?: "03:53"), android.R.drawable.ic_menu_today, notificationMode = preferenceManager.getNotificationMode("Imsak")),
+                            PrayerItem("2", "Subuh", "Dawn", cleanTime(timings.fajr), android.R.drawable.ic_menu_today, notificationMode = preferenceManager.getNotificationMode("Subuh")),
+                            PrayerItem("3", "Terbit", "Sunrise", cleanTime(timings.sunrise ?: "05:23"), android.R.drawable.ic_menu_day, notificationMode = preferenceManager.getNotificationMode("Terbit")),
+                            PrayerItem("4", "Dzuhur", "Midday", cleanTime(timings.dhuhr), android.R.drawable.ic_menu_day, notificationMode = preferenceManager.getNotificationMode("Dzuhur")),
+                            PrayerItem("5", "Ashar", "Afternoon", cleanTime(timings.asr), android.R.drawable.ic_menu_day, notificationMode = preferenceManager.getNotificationMode("Ashar")),
+                            PrayerItem("6", "Maghrib", "Sunset", cleanTime(timings.maghrib), android.R.drawable.ic_menu_agenda, notificationMode = preferenceManager.getNotificationMode("Maghrib")),
+                            PrayerItem("7", "Isya", "Night", cleanTime(timings.isha), android.R.drawable.ic_menu_recent_history, notificationMode = preferenceManager.getNotificationMode("Isya"))
+                        )
+
+                        determineNextPrayerAndUpdateUI(rawList)
+                    } else {
+                        Toast.makeText(context, "Gagal memuat jadwal sholat", Toast.LENGTH_SHORT).show()
+                    }
+                }
+
+                override fun onFailure(call: Call<AladhanTimingsResponse>, t: Throwable) {
+                    if (_binding == null) return
+                    Toast.makeText(context, "Error koneksi", Toast.LENGTH_SHORT).show()
+                }
+            })
+    }
+
+    private fun cleanTime(rawTime: String): String {
+        return rawTime.split(" ")[0]
+    }
+
+    private fun determineNextPrayerAndUpdateUI(rawList: List<PrayerItem>) {
+        val now = Calendar.getInstance()
+        val currentMillis = now.timeInMillis
+        val timeFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
+        val tzLabel = getLocalTimezoneLabel()
+
+        var foundNext = false
+
+        val updatedList = rawList.map { item ->
+            val prayerCal = Calendar.getInstance()
+            try {
+                val parsedDate = timeFormat.parse(item.time)
+                if (parsedDate != null) {
+                    val tempCal = Calendar.getInstance().apply { time = parsedDate }
+                    prayerCal.set(Calendar.HOUR_OF_DAY, tempCal.get(Calendar.HOUR_OF_DAY))
+                    prayerCal.set(Calendar.MINUTE, tempCal.get(Calendar.MINUTE))
+                    prayerCal.set(Calendar.SECOND, 0)
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+
+            // Jadwalkan Alarm Service untuk setiap item
+            notificationHelper.schedulePrayerAlarm(item)
+
+            if (!foundNext && prayerCal.timeInMillis > currentMillis) {
+                foundNext = true
+                targetNextPrayerTimeMillis = prayerCal.timeInMillis
+                nextPrayerName = item.name
+                item.copy(isActive = true, subtitle = "${item.subtitle} • Upcoming")
+            } else {
+                item.copy(isActive = false)
+            }
+        }.toMutableList()
+
+        if (!foundNext) {
+            val imsakItem = updatedList[0]
+            val tempCal = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, 1) }
+            val parsedDate = timeFormat.parse(imsakItem.time)
+            if (parsedDate != null) {
+                val tCal = Calendar.getInstance().apply { time = parsedDate }
+                tempCal.set(Calendar.HOUR_OF_DAY, tCal.get(Calendar.HOUR_OF_DAY))
+                tempCal.set(Calendar.MINUTE, tCal.get(Calendar.MINUTE))
+                tempCal.set(Calendar.SECOND, 0)
+            }
+            targetNextPrayerTimeMillis = tempCal.timeInMillis
+            nextPrayerName = imsakItem.name
+            updatedList[0] = imsakItem.copy(isActive = true, subtitle = "Pre-Dawn • Tomorrow")
+        }
+
+        val activeItem = updatedList.firstOrNull { it.isActive } ?: updatedList[0]
+
+        // Menampilkan jam sholat berikut dengan label zona waktu otomatis (WIB / WITA / WIT)
+        binding.tvNextPrayerTime.text = "${activeItem.time} $tzLabel"
+        binding.tvHeroSubtitle.text = "Sholat ${activeItem.name} • Siapkan diri untuk beribadah"
+
+        prayerList.clear()
+        prayerList.addAll(updatedList)
+        adapter.notifyDataSetChanged()
+
+        startLiveCountdown()
+    }
+
+    private fun startLiveCountdown() {
+        countdownRunnable?.let { handler.removeCallbacks(it) }
+
+        countdownRunnable = object : Runnable {
+            override fun run() {
+                val currentMillis = System.currentTimeMillis()
+                val diffMillis = targetNextPrayerTimeMillis - currentMillis
+
+                if (diffMillis > 0) {
+                    val totalSec = diffMillis / 1000
+                    val hours = totalSec / 3600
+                    val minutes = (totalSec % 3600) / 60
+                    val seconds = totalSec % 60
+
+                    _binding?.tvHeroCountdown?.text = String.format(
+                        "%s dalam %02d:%02d:%02d", nextPrayerName, hours, minutes, seconds
+                    )
+                    handler.postDelayed(this, 1000)
+                } else {
+                    fetchRealPrayerTimes()
+                }
+            }
+        }
+        handler.post(countdownRunnable!!)
     }
 
     private fun showNotificationDialog(item: PrayerItem, position: Int) {
@@ -69,6 +263,10 @@ class PrayerFragment : Fragment() {
             .setSingleChoiceItems(options, checkedItem) { dialog, which ->
                 val selectedMode = modes[which]
                 item.notificationMode = selectedMode
+
+                preferenceManager.saveNotificationMode(item.name, selectedMode)
+                notificationHelper.schedulePrayerAlarm(item)
+
                 adapter.notifyItemChanged(position)
                 Toast.makeText(
                     requireContext(),
@@ -83,28 +281,9 @@ class PrayerFragment : Fragment() {
             .show()
     }
 
-    private fun startLiveCountdown() {
-        countdownRunnable = object : Runnable {
-            override fun run() {
-                if (totalSeconds > 0) {
-                    totalSeconds--
-                    val hours = totalSeconds / 3600
-                    val minutes = (totalSeconds % 3600) / 60
-                    val seconds = totalSeconds % 60
-
-                    _binding?.tvHeroCountdown?.text = String.format(
-                        "Maghrib in %02d:%02d:%02d", hours, minutes, seconds
-                    )
-                    handler.postDelayed(this, 1000)
-                }
-            }
-        }
-        handler.post(countdownRunnable)
-    }
-
     override fun onDestroyView() {
         super.onDestroyView()
-        handler.removeCallbacks(countdownRunnable)
+        countdownRunnable?.let { handler.removeCallbacks(it) }
         _binding = null
     }
 }

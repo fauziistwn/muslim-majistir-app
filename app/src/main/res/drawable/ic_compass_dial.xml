@@ -1,0 +1,36 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="280dp"
+    android:height="280dp"
+    android:viewportWidth="200"
+    android:viewportHeight="200">
+
+    <!-- Outer Ring -->
+    <path
+        android:fillColor="#1F2937"
+        android:pathData="M100,0C44.77,0 0,44.77 0,100s44.77,100 100,100 100,-44.77 100,-100S155.23,0 100,0zM100,188c-48.6,0 -88,-39.4 -88,-88s39.4,-88 88,-88 88,39.4 88,88 -39.4,88 -88,88z" />
+
+    <!-- Inner Circle Ring -->
+    <path
+        android:fillColor="#10B981"
+        android:pathData="M100,16c-46.39,0 -84,37.61 -84,84s37.61,84 84,84 84,-37.61 84,-84 -37.61,-84 -84,-84zM100,178c-43.08,0 -78,-34.92 -78,-78s34.92,-78 78,-78 78,34.92 78,78 -34.92,78 -78,78z" />
+
+    <!-- North Marker Triangle (Merah - Utara) -->
+    <path
+        android:fillColor="#EF4444"
+        android:pathData="M100,25L108,45H92Z" />
+
+    <!-- South Marker (Selatan) -->
+    <path
+        android:fillColor="#9CA3AF"
+        android:pathData="M100,175L92,155H108Z" />
+
+    <!-- East Marker (Timur) -->
+    <path
+        android:fillColor="#9CA3AF"
+        android:pathData="M175,100L155,108V92Z" />
+
+    <!-- West Marker (Barat) -->
+    <path
+        android:fillColor="#9CA3AF"
+        android:pathData="M25,100L45,92V108Z" />
+</vector>

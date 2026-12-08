@@ -1,0 +1,58 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="280dp"
+    android:height="280dp"
+    android:viewportWidth="200"
+    android:viewportHeight="200">
+
+    <!-- Jarum Emas Penunjuk Kiblat -->
+    <!-- Sisi Kiri Jarum (Emas Terang) -->
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M100,35 L110,95 L100,85 Z" />
+
+    <!-- Sisi Kanan Jarum (Emas Bayangan) -->
+    <path
+        android:fillColor="#D97706"
+        android:pathData="M100,35 L100,85 L90,95 Z" />
+
+    <!-- Ekor Jarum Bagian Bawah -->
+    <path
+        android:fillColor="#374151"
+        android:pathData="M100,175 L107,112 L100,120 L93,112 Z" />
+
+    <!-- Titik Tengah Pivot -->
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M100,100m-10,0a10,10 0 1,0 20,0a10,10 0 1,0 -20,0" />
+    <path
+        android:fillColor="#1F2937"
+        android:pathData="M100,100m-5,0a5,5 0 1,0 10,0a5,5 0 1,0 -10,0" />
+
+    <!-- Glow / Aura Tipis di Belakang Ka'bah -->
+    <path
+        android:fillColor="#FBBF24"
+        android:pathData="M100,24m-16,0a16,16 0 1,0 32,0a16,16 0 1,0 -32,0"
+        android:alpha="0.25" />
+
+    <!-- ILUSTRASI KA'BAH DI UJUNG JARUM -->
+    <!-- 1. Bangunan Utama Ka'bah (Kubus Hitam Presisi) -->
+    <path
+        android:fillColor="#111827"
+        android:pathData="M89,14 h22 v20 h-22 z" />
+
+    <!-- 2. Sabuk Emas Kiswah Ka'bah -->
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M89,19 h22 v4 h-22 z" />
+
+    <!-- 3. Atap Emas Atas Ka'bah -->
+    <path
+        android:fillColor="#FBBF24"
+        android:pathData="M89,14 h22 v2 h-22 z" />
+
+    <!-- 4. Pintu Emas Ka'bah -->
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M102,25 h5 v9 h-5 z" />
+
+</vector>

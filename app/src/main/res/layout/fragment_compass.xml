@@ -15,342 +15,92 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical">
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:padding="16dp">
 
-            <!-- Top Header Bar -->
-            <RelativeLayout
-                android:layout_width="match_parent"
+            <!-- Title & Location Header -->
+            <TextView
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:paddingHorizontal="16dp"
-                android:paddingTop="16dp"
-                android:paddingBottom="8dp">
+                android:layout_marginTop="8dp"
+                android:text="Kompas Kiblat"
+                android:textColor="@color/text_primary_light"
+                android:textSize="22sp"
+                android:textStyle="bold" />
 
-                <LinearLayout
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_alignParentStart="true"
-                    android:layout_centerVertical="true"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <ImageView
-                        android:layout_width="28dp"
-                        android:layout_height="28dp"
-                        android:src="@android:drawable/ic_menu_today"
-                        app:tint="@color/primary_emerald" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="8dp"
-                        android:text="Muslim Majistir"
-                        android:textColor="@color/text_primary_light"
-                        android:textSize="20sp"
-                        android:textStyle="bold" />
-                </LinearLayout>
-
-                <ImageView
-                    android:id="@+id/btn_notification"
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
-                    android:layout_alignParentEnd="true"
-                    android:layout_centerVertical="true"
-                    android:src="@android:drawable/ic_popup_reminder"
-                    app:tint="@color/text_secondary_light" />
-            </RelativeLayout>
-
-            <!-- Page Title & Location Pill -->
-            <RelativeLayout
-                android:layout_width="match_parent"
+            <TextView
+                android:id="@+id/tv_location"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="Mencari Lokasi GPS..."
+                android:textColor="@color/text_secondary_light"
+                android:textSize="13sp" />
+
+            <!-- Status Alignment Pill -->
+            <LinearLayout
+                android:id="@+id/alignment_pill"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:background="@drawable/bg_status_misaligned_pill"
                 android:paddingHorizontal="16dp"
                 android:paddingVertical="8dp">
 
-                <LinearLayout
+                <TextView
+                    android:id="@+id/alignment_text"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_alignParentStart="true"
-                    android:orientation="vertical">
+                    android:text="Putar Perangkat ke Arah Kiblat"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
 
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Kiblat"
-                        android:textColor="@color/text_primary_light"
-                        android:textSize="24sp"
-                        android:textStyle="bold" />
+            <!-- Compass Dial & Needle Container -->
+            <FrameLayout
+                android:layout_width="280dp"
+                android:layout_height="280dp"
+                android:layout_marginVertical="24dp">
 
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Arah Kiblat &amp; Azimut"
-                        android:textColor="@color/text_secondary_light"
-                        android:textSize="13sp" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:id="@+id/location_pill"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_alignParentEnd="true"
-                    android:layout_centerVertical="true"
-                    android:background="@drawable/bg_location_pill"
-                    android:gravity="center_vertical"
-                    android:paddingHorizontal="12dp"
-                    android:paddingVertical="6dp">
-
-                    <ImageView
-                        android:layout_width="16dp"
-                        android:layout_height="16dp"
-                        android:src="@android:drawable/ic_menu_mylocation"
-                        app:tint="@color/primary_emerald" />
-
-                    <TextView
-                        android:id="@+id/tv_location"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="6dp"
-                        android:text="Bandung, West Java"
-                        android:textColor="@color/text_primary_light"
-                        android:textSize="12sp"
-                        android:textStyle="bold" />
-                </LinearLayout>
-            </RelativeLayout>
-
-            <!-- Central Compass Card -->
-            <com.google.android.material.card.MaterialCardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginHorizontal="16dp"
-                android:layout_marginVertical="12dp"
-                app:cardBackgroundColor="@color/surface_light"
-                app:cardCornerRadius="20dp"
-                app:cardElevation="0dp"
-                app:strokeWidth="0dp">
-
-                <LinearLayout
+                <!-- Compass Rose Dial (Mata Angin N, E, S, W) -->
+                <ImageView
+                    android:id="@+id/compass_rose"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center_horizontal"
-                    android:orientation="vertical"
-                    android:padding="20dp">
+                    android:layout_height="match_parent"
+                    android:src="@drawable/ic_compass_dial" />
 
-                    <!-- Alignment Status Pill -->
-                    <LinearLayout
-                        android:id="@+id/alignment_pill"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:background="@drawable/bg_status_aligned_pill"
-                        android:gravity="center_vertical"
-                        android:paddingHorizontal="12dp"
-                        android:paddingVertical="6dp">
+                <!-- Qibla Needle (Jarum Emas Kakbah) -->
+                <ImageView
+                    android:id="@+id/qibla_needle"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:src="@drawable/ic_qibla_pointer" />
+            </FrameLayout>
 
-                        <View
-                            android:id="@+id/alignment_dot"
-                            android:layout_width="8dp"
-                            android:layout_height="8dp"
-                            android:background="@drawable/bg_active_dot"
-                            android:backgroundTint="@color/primary_emerald" />
+            <!-- Degree Indicator -->
+            <TextView
+                android:id="@+id/azimuth_value"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="295.4°"
+                android:textColor="@color/primary_emerald"
+                android:textSize="32sp"
+                android:textStyle="bold" />
 
-                        <TextView
-                            android:id="@+id/alignment_text"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="6dp"
-                            android:text="Terkalibrasi • Arah Tepat"
-                            android:textColor="@color/on_primary_container_light"
-                            android:textSize="12sp"
-                            android:textStyle="bold" />
-                    </LinearLayout>
+            <TextView
+                android:id="@+id/tv_azimuth_sub"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Arah Barat Laut dari Utara Sejati"
+                android:textColor="@color/text_secondary_light"
+                android:textSize="12sp" />
 
-                    <!-- Circular Compass Container -->
-                    <FrameLayout
-                        android:layout_width="260dp"
-                        android:layout_height="260dp"
-                        android:layout_marginTop="16dp"
-                        android:layout_marginBottom="16dp">
-
-                        <!-- Outer Ring Background -->
-                        <View
-                            android:layout_width="match_parent"
-                            android:layout_height="match_parent"
-                            android:background="@drawable/bg_circle_icon"
-                            android:backgroundTint="@color/surface_variant_light" />
-
-                        <!-- Inner Precision Ring -->
-                        <View
-                            android:layout_width="230dp"
-                            android:layout_height="230dp"
-                            android:layout_gravity="center"
-                            android:background="@drawable/bg_circle_icon"
-                            android:backgroundTint="@color/surface_light" />
-
-                        <!-- Rotating Compass Rose (Dial Arah Mata Angin N, E, S, W) -->
-                        <FrameLayout
-                            android:id="@+id/compass_rose"
-                            android:layout_width="match_parent"
-                            android:layout_height="match_parent">
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_gravity="top|center_horizontal"
-                                android:layout_marginTop="8dp"
-                                android:text="N"
-                                android:textColor="@color/primary_emerald"
-                                android:textSize="16sp"
-                                android:textStyle="bold" />
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_gravity="end|center_vertical"
-                                android:layout_marginEnd="12dp"
-                                android:text="E"
-                                android:textColor="@color/text_secondary_light"
-                                android:textSize="14sp"
-                                android:textStyle="bold" />
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_gravity="bottom|center_horizontal"
-                                android:layout_marginBottom="8dp"
-                                android:text="S"
-                                android:textColor="@color/text_secondary_light"
-                                android:textSize="14sp"
-                                android:textStyle="bold" />
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_gravity="start|center_vertical"
-                                android:layout_marginStart="12dp"
-                                android:text="W"
-                                android:textColor="@color/text_secondary_light"
-                                android:textSize="14sp"
-                                android:textStyle="bold" />
-                        </FrameLayout>
-
-                        <!-- Qibla Needle (Jarum Kiblat Emas & Ikon Kakbah) -->
-                        <FrameLayout
-                            android:id="@+id/qibla_needle"
-                            android:layout_width="match_parent"
-                            android:layout_height="match_parent">
-
-                            <!-- Icon Kakbah / Masjid di Ujung Jarum -->
-                            <ImageView
-                                android:layout_width="28dp"
-                                android:layout_height="28dp"
-                                android:layout_gravity="top|center_horizontal"
-                                android:layout_marginTop="22dp"
-                                android:background="@drawable/bg_badge_next_prayer"
-                                android:padding="4dp"
-                                android:src="@android:drawable/ic_menu_today"
-                                app:tint="@color/secondary_gold_dark" />
-
-                            <!-- Garis Jarum Emas -->
-                            <View
-                                android:layout_width="4dp"
-                                android:layout_height="80dp"
-                                android:layout_gravity="center_horizontal"
-                                android:layout_marginTop="52dp"
-                                android:background="@color/secondary_gold" />
-                        </FrameLayout>
-
-                        <!-- Center Pivot Hub (Titik Pusat Hijau) -->
-                        <FrameLayout
-                            android:layout_width="36dp"
-                            android:layout_height="36dp"
-                            android:layout_gravity="center"
-                            android:background="@drawable/bg_circle_icon"
-                            android:backgroundTint="@color/surface_light">
-
-                            <View
-                                android:layout_width="14dp"
-                                android:layout_height="14dp"
-                                android:layout_gravity="center"
-                                android:background="@drawable/bg_active_dot"
-                                android:backgroundTint="@color/primary_emerald" />
-                        </FrameLayout>
-
-                    </FrameLayout>
-
-                    <!-- Azimuth & Degree Counter -->
-                    <LinearLayout
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:id="@+id/azimuth_value"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="295.4°"
-                            android:textColor="@color/text_primary_light"
-                            android:textSize="28sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="4dp"
-                            android:text="W"
-                            android:textColor="@color/secondary_gold_dark"
-                            android:textSize="18sp"
-                            android:textStyle="bold" />
-                    </LinearLayout>
-
-                    <TextView
-                        android:id="@+id/tv_azimuth_sub"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:text="Arah Barat Laut • Deviasi 0.0°"
-                        android:textColor="@color/text_secondary_light"
-                        android:textSize="13sp" />
-
-                    <!-- Action Buttons (Kalibrasi & Simulasi) -->
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="16dp"
-                        android:orientation="horizontal">
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btn_calibrate"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:backgroundTint="@color/primary_emerald"
-                            android:text="Kalibrasi"
-                            android:textColor="@color/surface_light"
-                            app:cornerRadius="50dp"
-                            app:icon="@android:drawable/ic_menu_compass"
-                            app:iconTint="@color/surface_light" />
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btn_rotate_test"
-                            style="@style/Widget.Material3.Button.IconButton.Filled.Tonal"
-                            android:layout_width="48dp"
-                            android:layout_height="48dp"
-                            android:layout_marginStart="8dp"
-                            android:backgroundTint="@color/surface_variant_light"
-                            app:cornerRadius="50dp"
-                            app:icon="@android:drawable/ic_menu_rotate"
-                            app:iconTint="@color/primary_emerald" />
-                    </LinearLayout>
-
-                </LinearLayout>
-
-            </com.google.android.material.card.MaterialCardView>
-
-            <!-- Bento Grid: Secondary Qibla & Prayer Info -->
+            <!-- Grid 2 Card Informasi (Jarak Ka'bah & Sholat Berikutnya) -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginHorizontal="16dp"
+                android:layout_marginTop="24dp"
                 android:orientation="horizontal"
                 android:weightSum="2">
 
@@ -363,51 +113,39 @@
                     app:cardBackgroundColor="@color/surface_light"
                     app:cardCornerRadius="16dp"
                     app:cardElevation="0dp"
-                    app:strokeWidth="0dp">
+                    app:strokeWidth="1dp"
+                    app:strokeColor="@color/surface_variant_light">
 
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="vertical"
-                        android:padding="14dp">
+                        android:padding="16dp">
 
-                        <RelativeLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content">
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="Jarak ke Ka'bah"
-                                android:textColor="@color/text_secondary_light"
-                                android:textSize="12sp" />
-
-                            <ImageView
-                                android:layout_width="16dp"
-                                android:layout_height="16dp"
-                                android:layout_alignParentEnd="true"
-                                android:src="@android:drawable/ic_menu_directions"
-                                app:tint="@color/primary_emerald" />
-                        </RelativeLayout>
+                        <ImageView
+                            android:layout_width="28dp"
+                            android:layout_height="28dp"
+                            android:src="@android:drawable/ic_menu_compass"
+                            app:tint="@color/primary_emerald" />
 
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="8dp"
-                            android:text="7,915 km"
-                            android:textColor="@color/text_primary_light"
-                            android:textSize="18sp"
-                            android:textStyle="bold" />
+                            android:text="Jarak Ka'bah"
+                            android:textColor="@color/text_secondary_light"
+                            android:textSize="12sp" />
 
                         <TextView
+                            android:id="@+id/tv_kaaba_distance"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
-                            android:text="Mekkah, Arab Saudi"
-                            android:textColor="@color/text_secondary_light"
-                            android:textSize="11sp" />
+                            android:text="Memuat..."
+                            android:textColor="@color/text_primary_light"
+                            android:textSize="16sp"
+                            android:textStyle="bold" />
                     </LinearLayout>
-
                 </com.google.android.material.card.MaterialCardView>
 
                 <!-- Card 2: Sholat Berikutnya -->
@@ -416,60 +154,74 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="6dp"
                     android:layout_weight="1"
-                    app:cardBackgroundColor="@color/secondary_container_light"
+                    app:cardBackgroundColor="@color/surface_light"
                     app:cardCornerRadius="16dp"
                     app:cardElevation="0dp"
-                    app:strokeWidth="0dp">
+                    app:strokeWidth="1dp"
+                    app:strokeColor="@color/surface_variant_light">
 
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="vertical"
-                        android:padding="14dp">
+                        android:padding="16dp">
 
-                        <RelativeLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content">
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="Sholat Berikutnya"
-                                android:textColor="@color/on_secondary_container_light"
-                                android:textSize="12sp" />
-
-                            <ImageView
-                                android:layout_width="16dp"
-                                android:layout_height="16dp"
-                                android:layout_alignParentEnd="true"
-                                android:src="@android:drawable/ic_menu_recent_history"
-                                app:tint="@color/secondary_gold_dark" />
-                        </RelativeLayout>
+                        <ImageView
+                            android:layout_width="28dp"
+                            android:layout_height="28dp"
+                            android:src="@android:drawable/ic_menu_recent_history"
+                            app:tint="@color/secondary_gold" />
 
                         <TextView
+                            android:id="@+id/tv_next_prayer_title"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="8dp"
-                            android:text="Ashar • 15:18"
-                            android:textColor="@color/on_secondary_container_light"
-                            android:textSize="18sp"
-                            android:textStyle="bold" />
+                            android:text="Sholat Berikutnya"
+                            android:textColor="@color/text_secondary_light"
+                            android:textSize="12sp" />
 
                         <TextView
+                            android:id="@+id/tv_next_prayer_info"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
-                            android:text="Dalam 1 jam 12 mnt"
-                            android:textColor="@color/secondary_gold_dark"
-                            android:textSize="11sp" />
+                            android:text="Memuat..."
+                            android:textColor="@color/text_primary_light"
+                            android:textSize="16sp"
+                            android:textStyle="bold" />
                     </LinearLayout>
-
                 </com.google.android.material.card.MaterialCardView>
 
             </LinearLayout>
 
-        </LinearLayout>
+            <!-- Test / Action Buttons -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:orientation="horizontal">
 
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_calibrate"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="4dp"
+                    android:layout_weight="1"
+                    android:text="Kalibrasi" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_rotate_test"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
+                    android:layout_weight="1"
+                    android:text="Simulasi Putar" />
+            </LinearLayout>
+
+        </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

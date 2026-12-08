@@ -1,5 +1,6 @@
 package com.example.muslimmajistir.ui.calendar
 
+import android.annotation.SuppressLint
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -10,9 +11,15 @@ import com.example.muslimmajistir.data.model.CalendarDay
 import com.example.muslimmajistir.databinding.ItemCalendarDayBinding
 
 class CalendarDayAdapter(
-    private val days: List<CalendarDay>,
+    private var days: List<CalendarDay>,
     private val onDayClick: (CalendarDay) -> Unit
 ) : RecyclerView.Adapter<CalendarDayAdapter.CalendarDayViewHolder>() {
+
+    @SuppressLint("NotifyDataSetChanged")
+    fun updateData(newDays: List<CalendarDay>) {
+        this.days = newDays
+        notifyDataSetChanged()
+    }
 
     inner class CalendarDayViewHolder(val binding: ItemCalendarDayBinding) :
         RecyclerView.ViewHolder(binding.root)
@@ -30,7 +37,6 @@ class CalendarDayAdapter(
         val context = holder.itemView.context
 
         if (day.hijriDay == null) {
-            // Sel kosong sebelum tanggal 1
             binding.cellContainer.visibility = View.INVISIBLE
             return
         }
@@ -41,7 +47,6 @@ class CalendarDayAdapter(
 
         when {
             day.isToday -> {
-                // Hari Ini (Hijau Emerald)
                 binding.cellContainer.setBackgroundResource(R.drawable.bg_location_pill)
                 binding.cellContainer.backgroundTintList =
                     ContextCompat.getColorStateList(context, R.color.primary_container_light)
@@ -54,7 +59,6 @@ class CalendarDayAdapter(
                 binding.dotEvent.visibility = View.GONE
             }
             day.isEvent -> {
-                // Hari Besar (Emas Secondary)
                 binding.cellContainer.setBackgroundResource(R.drawable.bg_location_pill)
                 binding.cellContainer.backgroundTintList =
                     ContextCompat.getColorStateList(context, R.color.secondary_container_light)
@@ -67,7 +71,6 @@ class CalendarDayAdapter(
                 binding.dotEvent.visibility = View.VISIBLE
             }
             else -> {
-                // Hari Standar
                 binding.cellContainer.background = null
                 binding.tvHijriDay.setTextColor(
                     ContextCompat.getColor(context, R.color.text_primary_light)
@@ -79,9 +82,7 @@ class CalendarDayAdapter(
             }
         }
 
-        holder.itemView.setOnClickListener {
-            onDayClick(day)
-        }
+        holder.itemView.setOnClickListener { onDayClick(day) }
     }
 
     override fun getItemCount(): Int = days.size

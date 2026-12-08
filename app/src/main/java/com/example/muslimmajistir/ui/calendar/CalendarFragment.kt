@@ -8,18 +8,43 @@ import android.widget.Toast
 import androidx.fragment.app.Fragment
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
-import com.example.muslimmajistir.data.model.CalendarDay
-import com.example.muslimmajistir.data.model.HijriMonthData
-import com.example.muslimmajistir.data.model.IslamicEvent
+import com.example.muslimmajistir.api.ApiConfig
 import com.example.muslimmajistir.databinding.FragmentCalendarBinding
+import com.example.muslimmajistir.utils.LocationHelper
+import retrofit2.Call
+import retrofit2.Callback
+import retrofit2.Response
+import java.util.Calendar
+
+// Import data model dari package com.example.muslimmajistir.model
+import com.example.muslimmajistir.model.AladhanTimingsResponse
+import com.example.muslimmajistir.model.AladhanCalendarResponse
+import com.example.muslimmajistir.model.CalendarData
+import com.example.muslimmajistir.data.model.CalendarDay
+import com.example.muslimmajistir.data.model.IslamicEvent
 
 class CalendarFragment : Fragment() {
 
     private var _binding: FragmentCalendarBinding? = null
     private val binding get() = _binding!!
 
-    private var currentMonthIndex = 1 // Default: Ramadan 1446 H
-    private lateinit var monthsData: List<HijriMonthData>
+    private lateinit var locationHelper: LocationHelper
+    private val calendar = Calendar.getInstance()
+    private var currentYear = calendar.get(Calendar.YEAR)
+    private var currentMonth = calendar.get(Calendar.MONTH) + 1
+
+    private var userLat = -6.9175
+    private var userLng = 107.6191
+
+    // 1. Memory Cache agar saat pindah bulan tidak me-load internet terus menerus
+    private val memoryCache = HashMap<String, List<CalendarData>>()
+
+    // 2. Reference untuk membatal request API sebelumnya jika user pencet panah bertubi-tubi
+    private var activeCall: Call<AladhanCalendarResponse>? = null
+
+    // 3. Reuse Single Instance Adapters
+    private lateinit var gridAdapter: CalendarDayAdapter
+    private lateinit var eventsAdapter: IslamicEventAdapter
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -32,120 +57,169 @@ class CalendarFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        initDummyData()
-        renderCalendar()
+        locationHelper = LocationHelper(requireContext())
+        setupRecyclerViews()
+
+        locationHelper.getUserLocation { lat, lng, _ ->
+            userLat = lat
+            userLng = lng
+            loadCalendarForMonth(currentYear, currentMonth)
+        }
 
         binding.btnPrevMonth.setOnClickListener {
-            if (currentMonthIndex > 0) {
-                currentMonthIndex--
-                renderCalendar()
+            if (currentMonth == 1) {
+                currentMonth = 12
+                currentYear--
+            } else {
+                currentMonth--
             }
+            loadCalendarForMonth(currentYear, currentMonth)
         }
 
         binding.btnNextMonth.setOnClickListener {
-            if (currentMonthIndex < monthsData.size - 1) {
-                currentMonthIndex++
-                renderCalendar()
+            if (currentMonth == 12) {
+                currentMonth = 1
+                currentYear++
+            } else {
+                currentMonth++
             }
+            loadCalendarForMonth(currentYear, currentMonth)
         }
     }
 
-    private fun initDummyData() {
-        monthsData = listOf(
-            HijriMonthData(
-                hijriTitle = "Sha'ban 1446 H",
-                gregorianSubtitle = "January – February 2025",
-                startOffset = 5,
-                totalDays = 29,
-                gregStart = 31,
-                gregDaysInPrev = 31,
-                todayDay = null,
-                eventDays = listOf(15),
-                islamicEvents = listOf(
-                    IslamicEvent("15", "Sha", "Nisfu Sha'ban", "Thursday, 13 February 2025", "Amalan Sunnah")
-                )
-            ),
-            HijriMonthData(
-                hijriTitle = "Ramadan 1446 H",
-                gregorianSubtitle = "March 2025",
-                startOffset = 6,
-                totalDays = 30,
-                gregStart = 1,
-                gregDaysInPrev = 28,
-                todayDay = 12,
-                eventDays = listOf(1, 17, 27),
-                islamicEvents = listOf(
-                    IslamicEvent("1", "Ram", "Awal Ramadan 1446 H", "Sabtu, 1 Maret 2025", "Puasa Wajib"),
-                    IslamicEvent("17", "Ram", "Nuzulul Qur'an", "Senin, 17 Maret 2025", "Peringatan"),
-                    IslamicEvent("27", "Ram", "Malam Lailatul Qadar", "Kamis, 27 Maret 2025", "10 Malam Akhir")
-                )
-            ),
-            HijriMonthData(
-                hijriTitle = "Shawwal 1446 H",
-                gregorianSubtitle = "March – April 2025",
-                startOffset = 1,
-                totalDays = 29,
-                gregStart = 31,
-                gregDaysInPrev = 31,
-                todayDay = null,
-                eventDays = listOf(1),
-                islamicEvents = listOf(
-                    IslamicEvent("1", "Syaw", "Hari Raya Idul Fitri 1446 H", "Minggu, 30 Maret 2025", "Hari Raya")
-                )
-            )
-        )
-    }
-
-    private fun renderCalendar() {
-        val data = monthsData[currentMonthIndex]
-
-        binding.tvHijriMonthTitle.text = data.hijriTitle
-        binding.tvGregorianMonthSubtitle.text = data.gregorianSubtitle
-        binding.tvEventSectionTag.text = data.hijriTitle
-
-        // 1. Generate List Sel Hari (termasuk offset kosong di awal)
-        val dayList = mutableListOf<CalendarDay>()
-
-        // Offset kosong
-        for (i in 0 until data.startOffset) {
-            dayList.add(CalendarDay(null, null))
-        }
-
-        // Tanggal 1 sampai total hari dalam bulan
-        for (d in 1..data.totalDays) {
-            var gregDate = data.gregStart + (d - 1)
-            if (gregDate > data.gregDaysInPrev && data.gregStart > 20) {
-                gregDate -= data.gregDaysInPrev
-            }
-
-            val isToday = (d == data.todayDay)
-            val isEvent = data.eventDays.contains(d)
-
-            dayList.add(CalendarDay(d, gregDate, isToday, isEvent))
-        }
-
-        // 2. Setup RecyclerView Grid 7 Kolom
-        val gridAdapter = CalendarDayAdapter(dayList) { selectedDay ->
+    private fun setupRecyclerViews() {
+        gridAdapter = CalendarDayAdapter(emptyList()) { selectedDay ->
             selectedDay.hijriDay?.let { day ->
-                Toast.makeText(requireContext(), "Tanggal: $day ${data.hijriTitle}", Toast.LENGTH_SHORT).show()
+                Toast.makeText(requireContext(), "Tanggal Hijriah: $day", Toast.LENGTH_SHORT).show()
             }
         }
-
         binding.rvCalendarGrid.apply {
             layoutManager = GridLayoutManager(requireContext(), 7)
             adapter = gridAdapter
         }
 
-        // 3. Setup RecyclerView Peristiwa Islam
-        val eventsAdapter = IslamicEventAdapter(data.islamicEvents)
+        eventsAdapter = IslamicEventAdapter(emptyList())
         binding.rvIslamicEvents.apply {
             layoutManager = LinearLayoutManager(requireContext())
             adapter = eventsAdapter
         }
     }
 
+    private fun loadCalendarForMonth(year: Int, month: Int) {
+        val cacheKey = "$year-$month"
+
+        // Cek Cache memori terlebih dahulu
+        if (memoryCache.containsKey(cacheKey)) {
+            val cachedData = memoryCache[cacheKey]!!
+            renderCalendarData(cachedData)
+            return
+        }
+
+        // Jika tidak ada di cache, batalkan request lama yang masih jalan
+        activeCall?.cancel()
+
+        setLoadingState(true)
+
+        activeCall = ApiConfig.getApiService().getCalendarByCoordinates(year, month, userLat, userLng)
+        activeCall?.enqueue(object : Callback<AladhanCalendarResponse> {
+            override fun onResponse(
+                call: Call<AladhanCalendarResponse>,
+                response: Response<AladhanCalendarResponse>
+            ) {
+                if (_binding == null) return // Mencegah crash jika fragment sudah di-close
+                setLoadingState(false)
+
+                if (response.isSuccessful && response.body() != null) {
+                    val dataList = response.body()!!.data
+                    if (dataList.isNotEmpty()) {
+                        memoryCache[cacheKey] = dataList // Simpan ke cache
+                        renderCalendarData(dataList)
+                    }
+                } else {
+                    Toast.makeText(context, "Gagal mengambil data kalender", Toast.LENGTH_SHORT).show()
+                }
+            }
+
+            override fun onFailure(call: Call<AladhanCalendarResponse>, t: Throwable) {
+                if (call.isCanceled) return // Jangan tampilkan error jika dibatalkan secara sengaja
+                if (_binding == null) return
+                setLoadingState(false)
+                Toast.makeText(context, "Koneksi terganggu", Toast.LENGTH_SHORT).show()
+            }
+        })
+    }
+
+    private fun renderCalendarData(dataList: List<CalendarData>) {
+        if (dataList.isEmpty() || _binding == null) return
+
+        val firstItem = dataList[0]
+        val hijriMonthName = firstItem.date.hijri.month.en
+        val hijriYear = firstItem.date.hijri.year
+        val gregorianMonthName = firstItem.date.gregorian.month.en
+
+        binding.tvHijriMonthTitle.text = "$hijriMonthName $hijriYear H"
+        binding.tvGregorianMonthSubtitle.text = "$gregorianMonthName $currentYear"
+        binding.tvEventSectionTag.text = "$hijriMonthName $hijriYear H"
+
+        // Hitung sel kosong offset hari pertama (Aha = 0, Sen = 1, Sel = 2, dst)
+        val cal = Calendar.getInstance()
+        cal.set(currentYear, currentMonth - 1, 1)
+        val dayOfWeek = cal.get(Calendar.DAY_OF_WEEK) // 1 = Sunday
+        val startOffset = dayOfWeek - 1
+
+        val dayList = mutableListOf<CalendarDay>()
+
+        // Sel kosong sebelum tanggal 1
+        for (i in 0 until startOffset) {
+            dayList.add(CalendarDay(null, null))
+        }
+
+        val islamicEvents = mutableListOf<IslamicEvent>()
+
+        val todayCalendar = Calendar.getInstance()
+        val todayDay = todayCalendar.get(Calendar.DAY_OF_MONTH)
+        val todayMonth = todayCalendar.get(Calendar.MONTH) + 1
+        val todayYear = todayCalendar.get(Calendar.YEAR)
+
+        dataList.forEach { item ->
+            val gregDay = item.date.gregorian.day.toIntOrNull() ?: 1
+            val hijriDay = item.date.hijri.day.toIntOrNull() ?: 1
+            val holidays = item.date.hijri.holidays
+
+            val isToday = (gregDay == todayDay && currentMonth == todayMonth && currentYear == todayYear)
+            val isEvent = holidays.isNotEmpty()
+
+            dayList.add(CalendarDay(hijriDay, gregDay, isToday, isEvent))
+
+            holidays.forEach { holidayName ->
+                islamicEvents.add(
+                    IslamicEvent(
+                        dayNumber = hijriDay.toString(),
+                        monthShort = hijriMonthName.take(3),
+                        title = holidayName,
+                        dateGregorianStr = item.date.readable,
+                        badgeCategory = "Hari Besar"
+                    )
+                )
+            }
+        }
+
+        // Cukup submit data ke adapter yang sudah ada
+        gridAdapter.updateData(dayList)
+        eventsAdapter.updateData(islamicEvents)
+    }
+
+    private fun setLoadingState(isLoading: Boolean) {
+        _binding?.let {
+            it.progressBar.visibility = if (isLoading) View.VISIBLE else View.GONE
+            it.btnPrevMonth.isEnabled = !isLoading
+            it.btnNextMonth.isEnabled = !isLoading
+        }
+    }
+
     override fun onDestroyView() {
         super.onDestroyView()
+        activeCall?.cancel()
         _binding = null
     }
 }
