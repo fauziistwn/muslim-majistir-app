@@ -37,7 +37,13 @@ class PrayerAdapter(
 
         // Ubah warna dan tampilan ikon lonceng sesuai mode aktif
         when (item.notificationMode) {
-            NotificationMode.ALARM, NotificationMode.NOTIFICATION -> {
+            NotificationMode.ADZAN -> {
+                binding.btnNotification.setImageResource(android.R.drawable.ic_lock_silent_mode_off)
+                binding.btnNotification.setColorFilter(
+                    ContextCompat.getColor(context, R.color.primary_emerald)
+                )
+            }
+            NotificationMode.NOTIFICATION -> {
                 binding.btnNotification.setImageResource(android.R.drawable.ic_popup_reminder)
                 binding.btnNotification.setColorFilter(
                     ContextCompat.getColor(context, R.color.primary_emerald)

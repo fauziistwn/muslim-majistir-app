@@ -22,10 +22,10 @@
             <RelativeLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:background="@color/surface_light"
                 android:paddingHorizontal="16dp"
                 android:paddingTop="16dp"
-                android:paddingBottom="8dp"
-                android:background="@color/surface_light">
+                android:paddingBottom="8dp">
 
                 <LinearLayout
                     android:layout_width="wrap_content"
@@ -88,7 +88,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="6dp"
-                        android:text="Bandung, West Java"
+                        android:text="Mendeteksi lokasi..."
                         android:textColor="@color/text_primary_light"
                         android:textSize="13sp"
                         android:textStyle="bold" />
@@ -100,7 +100,7 @@
                     android:layout_height="wrap_content"
                     android:layout_alignParentEnd="true"
                     android:layout_centerVertical="true"
-                    android:text="14 Ramadan 1446 H"
+                    android:text="Memuat..."
                     android:textColor="@color/text_secondary_light"
                     android:textSize="13sp" />
             </RelativeLayout>
@@ -142,7 +142,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_alignParentEnd="true"
-                            android:text="17:58 WIB"
+                            android:text="--:--"
                             android:textColor="@color/primary_container_light"
                             android:textSize="13sp" />
                     </RelativeLayout>
@@ -152,7 +152,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
-                        android:text="Maghrib in 01:24:15"
+                        android:text="Memuat..."
                         android:textColor="@android:color/white"
                         android:textSize="26sp"
                         android:textStyle="bold" />
@@ -162,7 +162,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
-                        android:text="Sunset prayer • Prepare for Iftar &amp; Maghrib"
+                        android:text="Harap tunggu..."
                         android:textColor="@color/primary_container_light"
                         android:textSize="13sp" />
 
@@ -195,12 +195,27 @@
                     android:textSize="12sp" />
             </RelativeLayout>
 
-            <!-- RecyclerView Jadwal Sholat -->
-            <androidx.recyclerview.widget.RecyclerView
-                android:id="@+id/rv_prayer_times"
+            <!-- Area Loading & Daftar Jadwal Sholat -->
+            <FrameLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:nestedScrollingEnabled="false" />
+                android:minHeight="240dp">
+
+                <ProgressBar
+                    android:id="@+id/progress_bar_prayer"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:layout_gravity="center"
+                    android:indeterminateTint="@color/primary_emerald"
+                    android:visibility="visible" />
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/rv_prayer_times"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:nestedScrollingEnabled="false"
+                    android:visibility="gone" />
+            </FrameLayout>
 
         </LinearLayout>
 

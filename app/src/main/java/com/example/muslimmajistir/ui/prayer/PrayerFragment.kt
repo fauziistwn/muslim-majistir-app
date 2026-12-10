@@ -51,6 +51,8 @@ class PrayerFragment : Fragment() {
     private var targetNextPrayerTimeMillis: Long = 0
     private var nextPrayerName: String = ""
 
+    private val farduPrayers = setOf("Subuh", "Dzuhur", "Ashar", "Maghrib", "Isya")
+
     private val requestPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { isGranted ->
@@ -77,11 +79,29 @@ class PrayerFragment : Fragment() {
         checkNotificationPermission()
         setupRecyclerView()
 
+        // Tampilkan state loading konsisten seperti halaman Kalender
+        showLoading(true)
+
         locationHelper.getUserLocation { lat, lng, isSuccess ->
+            if (_binding == null) return@getUserLocation
             userLat = lat
             userLng = lng
             binding.tvLocation.text = if (isSuccess) "Lokasi Pengguna Aktif" else "Bandung, West Java"
             fetchRealPrayerTimes()
+        }
+    }
+
+    private fun showLoading(isLoading: Boolean) {
+        _binding?.apply {
+            progressBarPrayer.visibility = if (isLoading) View.VISIBLE else View.GONE
+            rvPrayerTimes.visibility = if (isLoading) View.GONE else View.VISIBLE
+
+            if (isLoading) {
+                tvHijriDate.text = "Memuat..."
+                tvNextPrayerTime.text = "--:--"
+                tvHeroCountdown.text = "Memuat..."
+                tvHeroSubtitle.text = "Harap tunggu..."
+            }
         }
     }
 
@@ -102,6 +122,19 @@ class PrayerFragment : Fragment() {
         binding.rvPrayerTimes.apply {
             layoutManager = LinearLayoutManager(requireContext())
             adapter = this@PrayerFragment.adapter
+        }
+    }
+
+    private fun isFarduPrayer(name: String): Boolean {
+        return name in farduPrayers
+    }
+
+    private fun getInitialMode(name: String): NotificationMode {
+        val savedMode = preferenceManager.getNotificationMode(name)
+        return if (!isFarduPrayer(name) && savedMode == NotificationMode.ADZAN) {
+            NotificationMode.NOTIFICATION
+        } else {
+            savedMode
         }
     }
 
@@ -130,6 +163,8 @@ class PrayerFragment : Fragment() {
                     response: Response<AladhanTimingsResponse>
                 ) {
                     if (_binding == null) return
+                    showLoading(false)
+
                     if (response.isSuccessful && response.body() != null) {
                         val data = response.body()!!.data
                         val timings = data.timings
@@ -138,23 +173,30 @@ class PrayerFragment : Fragment() {
                         binding.tvHijriDate.text = "${hijri.day} ${hijri.month.en} ${hijri.year} H"
 
                         val rawList = listOf(
-                            PrayerItem("1", "Imsak", "Pre-Dawn", cleanTime(timings.imsak ?: "03:53"), android.R.drawable.ic_menu_today, notificationMode = preferenceManager.getNotificationMode("Imsak")),
-                            PrayerItem("2", "Subuh", "Dawn", cleanTime(timings.fajr), android.R.drawable.ic_menu_today, notificationMode = preferenceManager.getNotificationMode("Subuh")),
-                            PrayerItem("3", "Terbit", "Sunrise", cleanTime(timings.sunrise ?: "05:23"), android.R.drawable.ic_menu_day, notificationMode = preferenceManager.getNotificationMode("Terbit")),
-                            PrayerItem("4", "Dzuhur", "Midday", cleanTime(timings.dhuhr), android.R.drawable.ic_menu_day, notificationMode = preferenceManager.getNotificationMode("Dzuhur")),
-                            PrayerItem("5", "Ashar", "Afternoon", cleanTime(timings.asr), android.R.drawable.ic_menu_day, notificationMode = preferenceManager.getNotificationMode("Ashar")),
-                            PrayerItem("6", "Maghrib", "Sunset", cleanTime(timings.maghrib), android.R.drawable.ic_menu_agenda, notificationMode = preferenceManager.getNotificationMode("Maghrib")),
-                            PrayerItem("7", "Isya", "Night", cleanTime(timings.isha), android.R.drawable.ic_menu_recent_history, notificationMode = preferenceManager.getNotificationMode("Isya"))
+                            PrayerItem("1", "Imsak", "Pre-Dawn", cleanTime(timings.imsak ?: "03:53"), android.R.drawable.ic_menu_today, notificationMode = getInitialMode("Imsak")),
+                            PrayerItem("2", "Subuh", "Dawn", cleanTime(timings.fajr), android.R.drawable.ic_menu_today, notificationMode = getInitialMode("Subuh")),
+                            PrayerItem("3", "Terbit", "Sunrise", cleanTime(timings.sunrise ?: "05:23"), android.R.drawable.ic_menu_day, notificationMode = getInitialMode("Terbit")),
+                            PrayerItem("4", "Dzuhur", "Midday", cleanTime(timings.dhuhr), android.R.drawable.ic_menu_day, notificationMode = getInitialMode("Dzuhur")),
+                            PrayerItem("5", "Ashar", "Afternoon", cleanTime(timings.asr), android.R.drawable.ic_menu_day, notificationMode = getInitialMode("Ashar")),
+                            PrayerItem("6", "Maghrib", "Sunset", cleanTime(timings.maghrib), android.R.drawable.ic_menu_agenda, notificationMode = getInitialMode("Maghrib")),
+                            PrayerItem("7", "Isya", "Night", cleanTime(timings.isha), android.R.drawable.ic_menu_recent_history, notificationMode = getInitialMode("Isya"))
                         )
 
                         determineNextPrayerAndUpdateUI(rawList)
                     } else {
+                        binding.tvHijriDate.text = "-"
+                        binding.tvHeroCountdown.text = "Gagal memuat"
+                        binding.tvHeroSubtitle.text = "Tidak dapat mengambil jadwal sholat"
                         Toast.makeText(context, "Gagal memuat jadwal sholat", Toast.LENGTH_SHORT).show()
                     }
                 }
 
                 override fun onFailure(call: Call<AladhanTimingsResponse>, t: Throwable) {
                     if (_binding == null) return
+                    showLoading(false)
+                    binding.tvHijriDate.text = "-"
+                    binding.tvHeroCountdown.text = "Offline"
+                    binding.tvHeroSubtitle.text = "Periksa koneksi internet Anda"
                     Toast.makeText(context, "Error koneksi", Toast.LENGTH_SHORT).show()
                 }
             })
@@ -215,10 +257,11 @@ class PrayerFragment : Fragment() {
         }
 
         val activeItem = updatedList.firstOrNull { it.isActive } ?: updatedList[0]
+        val prefixLabel = if (isFarduPrayer(activeItem.name)) "Sholat" else "Waktu"
 
         // Menampilkan jam sholat berikut dengan label zona waktu otomatis (WIB / WITA / WIT)
         binding.tvNextPrayerTime.text = "${activeItem.time} $tzLabel"
-        binding.tvHeroSubtitle.text = "Sholat ${activeItem.name} • Siapkan diri untuk beribadah"
+        binding.tvHeroSubtitle.text = "$prefixLabel ${activeItem.name} • Siapkan diri untuk beribadah"
 
         prayerList.clear()
         prayerList.addAll(updatedList)
@@ -246,6 +289,7 @@ class PrayerFragment : Fragment() {
                     )
                     handler.postDelayed(this, 1000)
                 } else {
+                    showLoading(true)
                     fetchRealPrayerTimes()
                 }
             }
@@ -254,14 +298,26 @@ class PrayerFragment : Fragment() {
     }
 
     private fun showNotificationDialog(item: PrayerItem, position: Int) {
-        val modes = NotificationMode.values()
-        val options = modes.map { it.title }.toTypedArray()
-        val checkedItem = modes.indexOf(item.notificationMode)
+        val availableModes = if (isFarduPrayer(item.name)) {
+            NotificationMode.values().toList()
+        } else {
+            NotificationMode.values().filter { it != NotificationMode.ADZAN }
+        }
+
+        val options = availableModes.map { mode ->
+            if (mode == NotificationMode.ADZAN && item.name == "Subuh") {
+                "Suara Adzan"
+            } else {
+                mode.title
+            }
+        }.toTypedArray()
+
+        val checkedItem = availableModes.indexOf(item.notificationMode).coerceAtLeast(0)
 
         MaterialAlertDialogBuilder(requireContext())
             .setTitle("Atur Notifikasi ${item.name}")
             .setSingleChoiceItems(options, checkedItem) { dialog, which ->
-                val selectedMode = modes[which]
+                val selectedMode = availableModes[which]
                 item.notificationMode = selectedMode
 
                 preferenceManager.saveNotificationMode(item.name, selectedMode)
@@ -270,7 +326,7 @@ class PrayerFragment : Fragment() {
                 adapter.notifyItemChanged(position)
                 Toast.makeText(
                     requireContext(),
-                    "Notifikasi ${item.name}: ${selectedMode.title}",
+                    "Notifikasi ${item.name}: ${options[which]}",
                     Toast.LENGTH_SHORT
                 ).show()
                 dialog.dismiss()

@@ -1,7 +1,7 @@
 package com.example.muslimmajistir.data.model
 
 enum class NotificationMode(val title: String) {
-    ALARM("Suara standar alarm"),
+    ADZAN("Suara Adzan"),
     NOTIFICATION("Suara standar notifikasi"),
     SILENT("Tanpa suara (notif saja)"),
     OFF("Nonaktif")
