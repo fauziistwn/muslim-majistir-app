@@ -16,26 +16,54 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
-    <!-- 2. Overlay Background Blur (Semi-Transparent Gradient) -->
-    <View
-        android:id="@+id/blur_overlay"
-        android:layout_width="0dp"
-        android:layout_height="0dp"
-        android:background="#A6F4F9F5"
+    <!-- 2. Indikator Loading Peta & GPS -->
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/layout_loading_map"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:visibility="visible"
+        app:cardBackgroundColor="@color/surface_light"
+        app:cardCornerRadius="16dp"
+        app:cardElevation="6dp"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
+        app:layout_constraintTop_toBottomOf="@id/card_location_info"
+        app:strokeWidth="0dp">
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:paddingHorizontal="24dp"
+            android:paddingVertical="18dp">
+
+            <ProgressBar
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:indeterminateTint="@color/primary_emerald" />
+
+            <TextView
+                android:id="@+id/tv_loading_map"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="Mendeteksi lokasi GPS..."
+                android:textColor="@color/text_secondary_light"
+                android:textSize="13sp" />
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
 
     <!-- 3. Header Title Bar -->
     <RelativeLayout
         android:id="@+id/header_bar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:background="@color/surface_light"
         android:paddingHorizontal="16dp"
         android:paddingTop="16dp"
         android:paddingBottom="8dp"
-        android:background="@color/surface_light"
         app:layout_constraintTop_toTopOf="parent">
 
         <LinearLayout
@@ -82,10 +110,10 @@
         app:cardBackgroundColor="@color/surface_light"
         app:cardCornerRadius="20dp"
         app:cardElevation="4dp"
-        app:strokeWidth="0dp"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/header_bar">
+        app:layout_constraintTop_toBottomOf="@id/header_bar"
+        app:strokeWidth="0dp">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -100,6 +128,10 @@
                 <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:layout_alignParentStart="true"
+                    android:layout_centerVertical="true"
+                    android:layout_marginEnd="8dp"
+                    android:layout_toStartOf="@id/fl_refresh_container"
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
 
@@ -114,20 +146,37 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="8dp"
-                        android:text="Bandung, Jawa Barat"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:text="Mendeteksi lokasi..."
                         android:textColor="@color/text_primary_light"
-                        android:textSize="16sp"
+                        android:textSize="15sp"
                         android:textStyle="bold" />
                 </LinearLayout>
 
-                <ImageButton
-                    android:id="@+id/btn_refresh_location"
+                <FrameLayout
+                    android:id="@+id/fl_refresh_container"
                     android:layout_width="32dp"
                     android:layout_height="32dp"
                     android:layout_alignParentEnd="true"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:src="@android:drawable/ic_popup_sync"
-                    app:tint="@color/primary_emerald" />
+                    android:layout_centerVertical="true">
+
+                    <ImageButton
+                        android:id="@+id/btn_refresh_location"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:src="@android:drawable/ic_popup_sync"
+                        app:tint="@color/primary_emerald" />
+
+                    <ProgressBar
+                        android:id="@+id/progress_refresh"
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:layout_gravity="center"
+                        android:indeterminateTint="@color/primary_emerald"
+                        android:visibility="gone" />
+                </FrameLayout>
             </RelativeLayout>
 
             <TextView
@@ -135,49 +184,10 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
-                android:text="Koordinat GPS: -6.9175, 107.6191"
+                android:text="Koordinat GPS: --, --"
                 android:textColor="@color/text_secondary_light"
                 android:textSize="12sp" />
 
-        </LinearLayout>
-    </com.google.android.material.card.MaterialCardView>
-
-    <!-- 5. Bottom Blur Toggle & Action Bar -->
-    <com.google.android.material.card.MaterialCardView
-        android:id="@+id/card_bottom_actions"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginHorizontal="16dp"
-        android:layout_marginBottom="24dp"
-        app:cardBackgroundColor="@color/surface_light"
-        app:cardCornerRadius="20dp"
-        app:cardElevation="4dp"
-        app:strokeWidth="0dp"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent">
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:padding="12dp">
-
-            <TextView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="Efek Blur Background"
-                android:textColor="@color/text_primary_light"
-                android:textSize="14sp"
-                android:textStyle="bold" />
-
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/switch_blur"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:checked="true" />
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 

@@ -1,7 +1,8 @@
 package com.example.muslimmajistir.ui.prayer
 
 import android.Manifest
-import android.content.pm.PackageManager
+import android.location.Address
+import android.location.Geocoder
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -11,7 +12,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.muslimmajistir.api.ApiConfig
@@ -31,6 +31,7 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import java.util.concurrent.Executors
 
 class PrayerFragment : Fragment() {
 
@@ -43,22 +44,30 @@ class PrayerFragment : Fragment() {
     private lateinit var adapter: PrayerAdapter
     private var prayerList = mutableListOf<PrayerItem>()
 
-    private var userLat = -6.9175
-    private var userLng = 107.6191
+    private var userLat = LocationHelper.DEFAULT_LAT
+    private var userLng = LocationHelper.DEFAULT_LNG
 
     private val handler = Handler(Looper.getMainLooper())
+    private val geocodeExecutor = Executors.newSingleThreadExecutor()
     private var countdownRunnable: Runnable? = null
     private var targetNextPrayerTimeMillis: Long = 0
     private var nextPrayerName: String = ""
 
     private val farduPrayers = setOf("Subuh", "Dzuhur", "Ashar", "Maghrib", "Isya")
 
-    private val requestPermissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { isGranted ->
-        if (!isGranted) {
-            Toast.makeText(requireContext(), "Izin notifikasi dibutuhkan untuk suara Adzan", Toast.LENGTH_SHORT).show()
+    private val requestPermissionsLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { permissions ->
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            permissions[Manifest.permission.POST_NOTIFICATIONS] == false
+        ) {
+            Toast.makeText(
+                requireContext(),
+                "Izin notifikasi dibutuhkan untuk suara Adzan",
+                Toast.LENGTH_SHORT
+            ).show()
         }
+        detectLocationAndFetchPrayerTimes()
     }
 
     override fun onCreateView(
@@ -76,18 +85,86 @@ class PrayerFragment : Fragment() {
         preferenceManager = PreferenceManager(requireContext())
         notificationHelper = AdhanNotificationHelper(requireContext())
 
-        checkNotificationPermission()
         setupRecyclerView()
 
-        // Tampilkan state loading konsisten seperti halaman Kalender
+        binding.pillLocation.setOnClickListener {
+            Toast.makeText(requireContext(), "Memperbarui lokasi...", Toast.LENGTH_SHORT).show()
+            detectLocationAndFetchPrayerTimes()
+        }
+
+        requestAppPermissions()
+    }
+
+    private fun requestAppPermissions() {
         showLoading(true)
+        val permissionsToRequest = mutableListOf(
+            Manifest.permission.ACCESS_FINE_LOCATION,
+            Manifest.permission.ACCESS_COARSE_LOCATION
+        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            permissionsToRequest.add(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        requestPermissionsLauncher.launch(permissionsToRequest.toTypedArray())
+    }
+
+    private fun detectLocationAndFetchPrayerTimes() {
+        showLoading(true)
+        binding.tvLocation.text = "Mendeteksi lokasi..."
 
         locationHelper.getUserLocation { lat, lng, isSuccess ->
             if (_binding == null) return@getUserLocation
             userLat = lat
             userLng = lng
-            binding.tvLocation.text = if (isSuccess) "Lokasi Pengguna Aktif" else "Bandung, West Java"
+
+            if (isSuccess) {
+                resolveAddressName(lat, lng)
+            } else {
+                binding.tvLocation.text = "Bandung, Jawa Barat (Default)"
+            }
+
             fetchRealPrayerTimes()
+        }
+    }
+
+    private fun resolveAddressName(lat: Double, lng: Double) {
+        val ctx = context ?: return
+        val geocoder = Geocoder(ctx, Locale("id", "ID"))
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            geocoder.getFromLocation(lat, lng, 1) { addresses ->
+                if (_binding == null) return@getFromLocation
+                val addressText = formatAddress(addresses.firstOrNull())
+                handler.post {
+                    _binding?.tvLocation?.text = addressText
+                }
+            }
+        } else {
+            geocodeExecutor.execute {
+                try {
+                    @Suppress("DEPRECATION")
+                    val addresses = geocoder.getFromLocation(lat, lng, 1)
+                    val addressText = formatAddress(addresses?.firstOrNull())
+                    handler.post {
+                        _binding?.tvLocation?.text = addressText
+                    }
+                } catch (e: Exception) {
+                    handler.post {
+                        _binding?.tvLocation?.text = "Lokasi Pengguna Aktif"
+                    }
+                }
+            }
+        }
+    }
+
+    private fun formatAddress(address: Address?): String {
+        if (address == null) return "Lokasi Pengguna Aktif"
+        val district = address.subLocality ?: address.locality ?: ""
+        val city = address.subAdminArea ?: address.adminArea ?: ""
+        return when {
+            district.isNotEmpty() && city.isNotEmpty() -> "$district, $city"
+            city.isNotEmpty() -> city
+            district.isNotEmpty() -> district
+            else -> "Lokasi Pengguna Aktif"
         }
     }
 
@@ -101,16 +178,6 @@ class PrayerFragment : Fragment() {
                 tvNextPrayerTime.text = "--:--"
                 tvHeroCountdown.text = "Memuat..."
                 tvHeroSubtitle.text = "Harap tunggu..."
-            }
-        }
-    }
-
-    private fun checkNotificationPermission() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.POST_NOTIFICATIONS)
-                != PackageManager.PERMISSION_GRANTED
-            ) {
-                requestPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         }
     }
@@ -340,6 +407,7 @@ class PrayerFragment : Fragment() {
     override fun onDestroyView() {
         super.onDestroyView()
         countdownRunnable?.let { handler.removeCallbacks(it) }
+        geocodeExecutor.shutdownNow()
         _binding = null
     }
 }

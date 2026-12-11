@@ -69,10 +69,16 @@
                 android:paddingVertical="8dp">
 
                 <LinearLayout
+                    android:id="@+id/pill_location"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_alignParentStart="true"
+                    android:layout_centerVertical="true"
+                    android:layout_marginEnd="8dp"
+                    android:layout_toStartOf="@id/tv_hijri_date"
                     android:background="@drawable/bg_location_pill"
+                    android:clickable="true"
+                    android:focusable="true"
                     android:gravity="center_vertical"
                     android:paddingHorizontal="12dp"
                     android:paddingVertical="6dp">
@@ -88,6 +94,8 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="6dp"
+                        android:ellipsize="end"
+                        android:maxLines="1"
                         android:text="Mendeteksi lokasi..."
                         android:textColor="@color/text_primary_light"
                         android:textSize="13sp"
