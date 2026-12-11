@@ -32,6 +32,8 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 import java.util.concurrent.Executors
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 class PrayerFragment : Fragment() {
 
@@ -46,6 +48,11 @@ class PrayerFragment : Fragment() {
 
     private var userLat = LocationHelper.DEFAULT_LAT
     private var userLng = LocationHelper.DEFAULT_LNG
+    private var loadedLat: Double? = null
+    private var loadedLng: Double? = null
+    private var loadedIsCustom: Boolean? = null
+
+    private var activeTimezone: TimeZone = TimeZone.getDefault()
 
     private val handler = Handler(Looper.getMainLooper())
     private val geocodeExecutor = Executors.newSingleThreadExecutor()
@@ -88,11 +95,44 @@ class PrayerFragment : Fragment() {
         setupRecyclerView()
 
         binding.pillLocation.setOnClickListener {
-            Toast.makeText(requireContext(), "Memperbarui lokasi...", Toast.LENGTH_SHORT).show()
-            detectLocationAndFetchPrayerTimes()
+            if (locationHelper.isUsingCustomLocation()) {
+                MaterialAlertDialogBuilder(requireContext())
+                    .setTitle("Lokasi Dipindahkan")
+                    .setMessage("Saat ini jadwal mengikuti lokasi pilihan Anda di peta.")
+                    .setPositiveButton("Reset ke Lokasi GPS") { _, _ ->
+                        locationHelper.clearCustomLocation()
+                        Toast.makeText(requireContext(), "Kembali ke lokasi GPS...", Toast.LENGTH_SHORT).show()
+                        detectLocationAndFetchPrayerTimes()
+                    }
+                    .setNegativeButton("Muat Ulang") { _, _ ->
+                        detectLocationAndFetchPrayerTimes()
+                    }
+                    .show()
+            } else {
+                Toast.makeText(requireContext(), "Memperbarui lokasi...", Toast.LENGTH_SHORT).show()
+                detectLocationAndFetchPrayerTimes()
+            }
         }
 
         requestAppPermissions()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (!::locationHelper.isInitialized) return
+
+        // Jika pengguna baru memindahkan atau mereset lokasi di tab Peta, muat ulang jadwal otomatis
+        val currentCustom = locationHelper.isUsingCustomLocation()
+        val savedCoords = locationHelper.getSavedCustomCoordinates()
+        val hasChanged = if (currentCustom && savedCoords != null) {
+            loadedIsCustom != true || loadedLat != savedCoords.first || loadedLng != savedCoords.second
+        } else {
+            loadedIsCustom == true
+        }
+
+        if (hasChanged) {
+            detectLocationAndFetchPrayerTimes()
+        }
     }
 
     private fun requestAppPermissions() {
@@ -111,13 +151,21 @@ class PrayerFragment : Fragment() {
         showLoading(true)
         binding.tvLocation.text = "Mendeteksi lokasi..."
 
-        locationHelper.getUserLocation { lat, lng, isSuccess ->
-            if (_binding == null) return@getUserLocation
+        locationHelper.getActiveLocation { lat, lng, isCustom, isGpsSuccess ->
+            if (_binding == null) return@getActiveLocation
             userLat = lat
             userLng = lng
+            loadedLat = lat
+            loadedLng = lng
+            loadedIsCustom = isCustom
 
-            if (isSuccess) {
-                resolveAddressName(lat, lng)
+            if (isCustom || isGpsSuccess) {
+                val cachedName = if (isCustom) locationHelper.getSavedLocationName() else null
+                if (!cachedName.isNullOrBlank()) {
+                    binding.tvLocation.text = cachedName
+                } else {
+                    resolveAddressName(lat, lng, isCustom)
+                }
             } else {
                 binding.tvLocation.text = "Bandung, Jawa Barat (Default)"
             }
@@ -126,7 +174,7 @@ class PrayerFragment : Fragment() {
         }
     }
 
-    private fun resolveAddressName(lat: Double, lng: Double) {
+    private fun resolveAddressName(lat: Double, lng: Double, isCustom: Boolean) {
         val ctx = context ?: return
         val geocoder = Geocoder(ctx, Locale("id", "ID"))
 
@@ -134,6 +182,7 @@ class PrayerFragment : Fragment() {
             geocoder.getFromLocation(lat, lng, 1) { addresses ->
                 if (_binding == null) return@getFromLocation
                 val addressText = formatAddress(addresses.firstOrNull())
+                if (isCustom) locationHelper.updateSavedLocationName(addressText)
                 handler.post {
                     _binding?.tvLocation?.text = addressText
                 }
@@ -144,12 +193,13 @@ class PrayerFragment : Fragment() {
                     @Suppress("DEPRECATION")
                     val addresses = geocoder.getFromLocation(lat, lng, 1)
                     val addressText = formatAddress(addresses?.firstOrNull())
+                    if (isCustom) locationHelper.updateSavedLocationName(addressText)
                     handler.post {
                         _binding?.tvLocation?.text = addressText
                     }
                 } catch (e: Exception) {
                     handler.post {
-                        _binding?.tvLocation?.text = "Lokasi Pengguna Aktif"
+                        _binding?.tvLocation?.text = if (isCustom) "Lokasi Terpilih" else "Lokasi Pengguna Aktif"
                     }
                 }
             }
@@ -164,7 +214,7 @@ class PrayerFragment : Fragment() {
             district.isNotEmpty() && city.isNotEmpty() -> "$district, $city"
             city.isNotEmpty() -> city
             district.isNotEmpty() -> district
-            else -> "Lokasi Pengguna Aktif"
+            else -> address.countryName ?: "Lokasi Pengguna Aktif"
         }
     }
 
@@ -205,21 +255,32 @@ class PrayerFragment : Fragment() {
         }
     }
 
-    // Deteksi otomatis label zona waktu Indonesia (WIB / WITA / WIT)
-    private fun getLocalTimezoneLabel(): String {
-        val tz = TimeZone.getDefault()
-        val tzId = tz.id
-
-        return when {
-            tzId.contains("Jakarta") || tzId.contains("Pontianak") || tz.rawOffset == 7 * 3600 * 1000 -> "WIB"
-            tzId.contains("Makassar") || tzId.contains("Ujung_Pandang") || tz.rawOffset == 8 * 3600 * 1000 -> "WITA"
-            tzId.contains("Jayapura") || tz.rawOffset == 9 * 3600 * 1000 -> "WIT"
-            else -> tz.getDisplayName(false, TimeZone.SHORT, Locale.getDefault())
+    // Menyesuaikan TimeZone dan label (WIB / WITA / WIT / GMT±X) berdasarkan koordinat lokasi
+    private fun getTimezoneForCoordinates(lat: Double, lng: Double): Pair<TimeZone, String> {
+        val isIndonesia = lat in -11.5..6.5 && lng in 94.5..141.5
+        if (isIndonesia) {
+            return when {
+                lng < 115.0 -> Pair(TimeZone.getTimeZone("GMT+07:00"), "WIB")
+                lng < 130.0 -> Pair(TimeZone.getTimeZone("GMT+08:00"), "WITA")
+                else -> Pair(TimeZone.getTimeZone("GMT+09:00"), "WIT")
+            }
         }
+
+        val offsetHours = (lng / 15.0).roundToInt().coerceIn(-12, 14)
+        val sign = if (offsetHours >= 0) "+" else "-"
+        val absHours = abs(offsetHours)
+        val tzId = String.format(Locale.US, "GMT%s%02d:00", sign, absHours)
+        val label = if (offsetHours == 0) "UTC" else "GMT$sign$absHours"
+        return Pair(TimeZone.getTimeZone(tzId), label)
     }
 
     private fun fetchRealPrayerTimes() {
-        val dateFormat = SimpleDateFormat("dd-MM-yyyy", Locale.getDefault())
+        val (targetTz, _) = getTimezoneForCoordinates(userLat, userLng)
+        activeTimezone = targetTz
+
+        val dateFormat = SimpleDateFormat("dd-MM-yyyy", Locale.getDefault()).apply {
+            timeZone = targetTz
+        }
         val todayStr = dateFormat.format(Date())
 
         // Memanggil API dengan method = 20 (Metode Standar Kemenag RI)
@@ -274,15 +335,17 @@ class PrayerFragment : Fragment() {
     }
 
     private fun determineNextPrayerAndUpdateUI(rawList: List<PrayerItem>) {
-        val now = Calendar.getInstance()
+        val (targetTz, tzLabel) = getTimezoneForCoordinates(userLat, userLng)
+        activeTimezone = targetTz
+
+        val now = Calendar.getInstance(targetTz)
         val currentMillis = now.timeInMillis
         val timeFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
-        val tzLabel = getLocalTimezoneLabel()
 
         var foundNext = false
 
         val updatedList = rawList.map { item ->
-            val prayerCal = Calendar.getInstance()
+            val prayerCal = Calendar.getInstance(targetTz)
             try {
                 val parsedDate = timeFormat.parse(item.time)
                 if (parsedDate != null) {
@@ -290,12 +353,12 @@ class PrayerFragment : Fragment() {
                     prayerCal.set(Calendar.HOUR_OF_DAY, tempCal.get(Calendar.HOUR_OF_DAY))
                     prayerCal.set(Calendar.MINUTE, tempCal.get(Calendar.MINUTE))
                     prayerCal.set(Calendar.SECOND, 0)
+                    prayerCal.set(Calendar.MILLISECOND, 0)
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
             }
 
-            // Jadwalkan Alarm Service untuk setiap item
             notificationHelper.schedulePrayerAlarm(item)
 
             if (!foundNext && prayerCal.timeInMillis > currentMillis) {
@@ -310,13 +373,14 @@ class PrayerFragment : Fragment() {
 
         if (!foundNext) {
             val imsakItem = updatedList[0]
-            val tempCal = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, 1) }
+            val tempCal = Calendar.getInstance(targetTz).apply { add(Calendar.DAY_OF_YEAR, 1) }
             val parsedDate = timeFormat.parse(imsakItem.time)
             if (parsedDate != null) {
                 val tCal = Calendar.getInstance().apply { time = parsedDate }
                 tempCal.set(Calendar.HOUR_OF_DAY, tCal.get(Calendar.HOUR_OF_DAY))
                 tempCal.set(Calendar.MINUTE, tCal.get(Calendar.MINUTE))
                 tempCal.set(Calendar.SECOND, 0)
+                tempCal.set(Calendar.MILLISECOND, 0)
             }
             targetNextPrayerTimeMillis = tempCal.timeInMillis
             nextPrayerName = imsakItem.name
@@ -326,7 +390,6 @@ class PrayerFragment : Fragment() {
         val activeItem = updatedList.firstOrNull { it.isActive } ?: updatedList[0]
         val prefixLabel = if (isFarduPrayer(activeItem.name)) "Sholat" else "Waktu"
 
-        // Menampilkan jam sholat berikut dengan label zona waktu otomatis (WIB / WITA / WIT)
         binding.tvNextPrayerTime.text = "${activeItem.time} $tzLabel"
         binding.tvHeroSubtitle.text = "$prefixLabel ${activeItem.name} • Siapkan diri untuk beribadah"
 
@@ -342,7 +405,7 @@ class PrayerFragment : Fragment() {
 
         countdownRunnable = object : Runnable {
             override fun run() {
-                val currentMillis = System.currentTimeMillis()
+                val currentMillis = Calendar.getInstance(activeTimezone).timeInMillis
                 val diffMillis = targetNextPrayerTimeMillis - currentMillis
 
                 if (diffMillis > 0) {

@@ -1,6 +1,7 @@
 package com.example.muslimmajistir.ui.map
 
 import android.annotation.SuppressLint
+import android.location.Address
 import android.location.Geocoder
 import android.os.Build
 import android.os.Bundle
@@ -9,6 +10,7 @@ import android.os.Looper
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.webkit.JavascriptInterface
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -31,20 +33,22 @@ class MapBackgroundFragment : Fragment() {
 
     private var lastLoadedLat: Double? = null
     private var lastLoadedLng: Double? = null
+    private var isMapPageLoaded = false
 
     private val requestPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { permissions ->
         if (permissions[android.Manifest.permission.ACCESS_FINE_LOCATION] == true ||
-            permissions[android.Manifest.permission.ACCESS_COARSE_LOCATION] == true
+            permissions[android.Manifest.permission.ACCESS_COARSE_LOCATION] == true ||
+            locationHelper.isUsingCustomLocation()
         ) {
-            loadUserLocationAndMap(forceReload = true)
+            loadActiveLocationAndMap(forceReload = true)
         } else {
             showLoading(false)
             binding.tvCityName.text = "Bandung, Jawa Barat (Default)"
             binding.tvCoordinates.text = "Koordinat GPS: -6.9175, 107.6191"
             Toast.makeText(requireContext(), "Izin lokasi ditolak, menggunakan posisi default", Toast.LENGTH_SHORT).show()
-            loadMap(LocationHelper.DEFAULT_LAT, LocationHelper.DEFAULT_LNG, forceReload = true)
+            loadMap(LocationHelper.DEFAULT_LAT, LocationHelper.DEFAULT_LNG, isCustom = false, forceReload = true)
         }
     }
 
@@ -74,9 +78,12 @@ class MapBackgroundFragment : Fragment() {
             settings.cacheMode = WebSettings.LOAD_DEFAULT
             settings.userAgentString = "MuslimMajistir/1.0 (com.example.muslimmajistir)"
 
+            addJavascriptInterface(MapJsBridge(), "AndroidMap")
+
             webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
+                    isMapPageLoaded = true
                     showLoading(false)
                 }
             }
@@ -84,8 +91,10 @@ class MapBackgroundFragment : Fragment() {
     }
 
     private fun setupListeners() {
-        binding.btnRefreshLocation.setOnClickListener {
-            loadUserLocationAndMap(forceReload = true)
+        binding.btnResetLocation.setOnClickListener {
+            locationHelper.clearCustomLocation()
+            Toast.makeText(requireContext(), "Mereset ke lokasi GPS Anda...", Toast.LENGTH_SHORT).show()
+            loadActiveLocationAndMap(forceReload = true)
         }
     }
 
@@ -93,7 +102,7 @@ class MapBackgroundFragment : Fragment() {
         _binding?.apply {
             tvLoadingMap.text = message
             layoutLoadingMap.visibility = if (isLoading) View.VISIBLE else View.GONE
-            btnRefreshLocation.visibility = if (isLoading) View.GONE else View.VISIBLE
+            btnResetLocation.visibility = if (isLoading) View.GONE else View.VISIBLE
             progressRefresh.visibility = if (isLoading) View.VISIBLE else View.GONE
         }
     }
@@ -108,17 +117,23 @@ class MapBackgroundFragment : Fragment() {
         )
     }
 
-    private fun loadUserLocationAndMap(forceReload: Boolean = false) {
-        showLoading(true, "Mendeteksi lokasi GPS...")
+    private fun loadActiveLocationAndMap(forceReload: Boolean = false) {
+        showLoading(true, "Memuat lokasi...")
         binding.tvCityName.text = "Mendeteksi lokasi..."
 
-        locationHelper.getUserLocation { lat, lng, isSuccess ->
-            if (_binding == null) return@getUserLocation
+        locationHelper.getActiveLocation { lat, lng, isCustom, isGpsSuccess ->
+            if (_binding == null) return@getActiveLocation
 
-            binding.tvCoordinates.text = String.format(Locale.US, "Koordinat GPS: %.5f, %.5f", lat, lng)
+            val statusTag = if (isCustom) " (Dipindahkan)" else " (GPS Aktif)"
+            binding.tvCoordinates.text = String.format(Locale.US, "Koordinat: %.5f, %.5f%s", lat, lng, statusTag)
 
-            if (isSuccess) {
-                resolveAddressName(lat, lng)
+            if (isCustom || isGpsSuccess) {
+                val cachedName = if (isCustom) locationHelper.getSavedLocationName() else null
+                if (!cachedName.isNullOrBlank()) {
+                    binding.tvCityName.text = cachedName
+                } else {
+                    resolveAddressName(lat, lng, isCustom)
+                }
             } else {
                 binding.tvCityName.text = "Bandung, Jawa Barat (GPS Nonaktif)"
                 Toast.makeText(
@@ -128,12 +143,21 @@ class MapBackgroundFragment : Fragment() {
                 ).show()
             }
 
-            showLoading(true, "Memuat peta lokasi...")
-            loadMap(lat, lng, forceReload)
+            if (isMapPageLoaded && forceReload) {
+                // Pindahkan pin langsung via JS tanpa memuat ulang halaman WebView
+                lastLoadedLat = lat
+                lastLoadedLng = lng
+                val popupLabel = if (isCustom) "Lokasi Dipilih" else "Posisi GPS Anda"
+                binding.webViewMap.evaluateJavascript("movePinTo($lat, $lng, '$popupLabel');", null)
+                showLoading(false)
+            } else {
+                showLoading(true, "Memuat peta lokasi...")
+                loadMap(lat, lng, isCustom, forceReload)
+            }
         }
     }
 
-    private fun resolveAddressName(lat: Double, lng: Double) {
+    private fun resolveAddressName(lat: Double, lng: Double, isCustom: Boolean) {
         val ctx = context ?: return
         val geocoder = Geocoder(ctx, Locale("id", "ID"))
 
@@ -141,6 +165,7 @@ class MapBackgroundFragment : Fragment() {
             geocoder.getFromLocation(lat, lng, 1) { addresses ->
                 if (_binding == null) return@getFromLocation
                 val addressText = formatAddress(addresses.firstOrNull())
+                if (isCustom) locationHelper.updateSavedLocationName(addressText)
                 mainHandler.post {
                     _binding?.tvCityName?.text = addressText
                 }
@@ -151,38 +176,39 @@ class MapBackgroundFragment : Fragment() {
                     @Suppress("DEPRECATION")
                     val addresses = geocoder.getFromLocation(lat, lng, 1)
                     val addressText = formatAddress(addresses?.firstOrNull())
+                    if (isCustom) locationHelper.updateSavedLocationName(addressText)
                     mainHandler.post {
                         _binding?.tvCityName?.text = addressText
                     }
                 } catch (e: Exception) {
                     mainHandler.post {
-                        _binding?.tvCityName?.text = "Lokasi Pengguna Aktif"
+                        _binding?.tvCityName?.text = if (isCustom) "Lokasi Terpilih" else "Lokasi Pengguna Aktif"
                     }
                 }
             }
         }
     }
 
-    private fun formatAddress(address: android.location.Address?): String {
-        if (address == null) return "Lokasi Pengguna Aktif"
+    private fun formatAddress(address: Address?): String {
+        if (address == null) return "Lokasi Terpilih"
         val district = address.subLocality ?: address.locality ?: ""
         val city = address.subAdminArea ?: address.adminArea ?: ""
         return when {
             district.isNotEmpty() && city.isNotEmpty() -> "$district, $city"
             city.isNotEmpty() -> city
             district.isNotEmpty() -> district
-            else -> "Lokasi Pengguna Aktif"
+            else -> address.countryName ?: "Lokasi Terpilih"
         }
     }
 
-    private fun loadMap(lat: Double, lng: Double, forceReload: Boolean = false) {
-        // Hindari memuat ulang WebView jika titik koordinat belum berubah
+    private fun loadMap(lat: Double, lng: Double, isCustom: Boolean, forceReload: Boolean = false) {
         if (!forceReload && lastLoadedLat == lat && lastLoadedLng == lng) {
             showLoading(false)
             return
         }
         lastLoadedLat = lat
         lastLoadedLng = lng
+        val initialLabel = if (isCustom) "Lokasi Dipilih" else "Posisi GPS Anda"
 
         val htmlContent = """
             <!DOCTYPE html>
@@ -199,16 +225,46 @@ class MapBackgroundFragment : Fragment() {
             <body>
                 <div id="map"></div>
                 <script>
-                    var map = L.map('map', { zoomControl: false, preferCanvas: true }).setView([$lat, $lng], 16);
+                    var map = L.map('map', { zoomControl: false, preferCanvas: true }).setView([$lat, $lng], 15);
 
                     L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
                         maxZoom: 19,
                         attribution: 'Tiles &copy; Esri'
                     }).addTo(map);
 
-                    L.marker([$lat, $lng]).addTo(map)
-                        .bindPopup('Posisi Anda Saat Ini')
+                    var marker = L.marker([$lat, $lng], { draggable: true }).addTo(map)
+                        .bindPopup('$initialLabel')
                         .openPopup();
+
+                    function notifyAndroid(lat, lng) {
+                        if (window.AndroidMap && window.AndroidMap.onLocationMoved) {
+                            window.AndroidMap.onLocationMoved(lat, lng);
+                        }
+                    }
+
+                    // Saat marker digeser (drag)
+                    marker.on('dragend', function(e) {
+                        var pos = marker.getLatLng();
+                        marker.setPopupContent('Lokasi Dipilih').openPopup();
+                        map.panTo(pos);
+                        notifyAndroid(pos.lat, pos.lng);
+                    });
+
+                    // Saat peta diketuk di titik baru
+                    map.on('click', function(e) {
+                        marker.setLatLng(e.latlng);
+                        marker.setPopupContent('Lokasi Dipilih').openPopup();
+                        map.panTo(e.latlng);
+                        notifyAndroid(e.latlng.lat, e.latlng.lng);
+                    });
+
+                    // Dipanggil dari Kotlin saat tombol Reset diklik
+                    function movePinTo(lat, lng, label) {
+                        var newLatLng = L.latLng(lat, lng);
+                        marker.setLatLng(newLatLng);
+                        marker.setPopupContent(label).openPopup();
+                        map.setView(newLatLng, 15);
+                    }
                 </script>
             </body>
             </html>
@@ -217,8 +273,29 @@ class MapBackgroundFragment : Fragment() {
         binding.webViewMap.loadDataWithBaseURL("https://muslimmajistir.app", htmlContent, "text/html", "UTF-8", null)
     }
 
+    inner class MapJsBridge {
+        @JavascriptInterface
+        fun onLocationMoved(lat: Double, lng: Double) {
+            mainHandler.post {
+                if (_binding == null) return@post
+                lastLoadedLat = lat
+                lastLoadedLng = lng
+                locationHelper.saveCustomLocation(lat, lng, null)
+
+                binding.tvCoordinates.text = String.format(
+                    Locale.US,
+                    "Koordinat: %.5f, %.5f (Dipindahkan)",
+                    lat,
+                    lng
+                )
+                binding.tvCityName.text = "Mencari nama lokasi..."
+                resolveAddressName(lat, lng, isCustom = true)
+            }
+        }
+    }
+
     override fun onDestroyView() {
-        // Bersihkan WebView agar tidak membebani RAM saat berpindah tab
+        mainHandler.removeCallbacksAndMessages(null)
         binding.webViewMap.apply {
             stopLoading()
             loadUrl("about:blank")

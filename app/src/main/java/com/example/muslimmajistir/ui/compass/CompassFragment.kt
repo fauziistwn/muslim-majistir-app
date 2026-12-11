@@ -1,7 +1,12 @@
 package com.example.muslimmajistir.ui.compass
 
+import android.location.Address
+import android.location.Geocoder
 import android.location.Location
+import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -22,7 +27,9 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import java.util.concurrent.Executors
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 class CompassFragment : Fragment() {
 
@@ -32,12 +39,19 @@ class CompassFragment : Fragment() {
     private lateinit var compassHelper: CompassSensorHelper
     private lateinit var locationHelper: LocationHelper
 
+    private val handler = Handler(Looper.getMainLooper())
+    private val geocodeExecutor = Executors.newSingleThreadExecutor()
+
     private var currentQiblaBearing = 295.4f
+    private var lastRawAzimuth = 0f
     private var simulatedOffset = 0f
 
     // Default Bandung
-    private var userLat = -6.9175
-    private var userLng = 107.6191
+    private var userLat = LocationHelper.DEFAULT_LAT
+    private var userLng = LocationHelper.DEFAULT_LNG
+    private var loadedLat: Double? = null
+    private var loadedLng: Double? = null
+    private var loadedIsCustom: Boolean? = null
 
     // Koordinat Ka'bah Mekkah
     private val kaabaLat = 21.422487
@@ -56,41 +70,107 @@ class CompassFragment : Fragment() {
 
         locationHelper = LocationHelper(requireContext())
         setupCompassSensor()
-        fetchRealUserLocation()
+        fetchActiveLocation()
 
         binding.btnCalibrate.setOnClickListener {
             simulatedOffset = 0f
+            val effectiveAzimuth = (lastRawAzimuth + 360f) % 360f
+            updateCompassUI(effectiveAzimuth, currentQiblaBearing)
             Toast.makeText(requireContext(), "Sensor Dikalibrasi ke Utara Sejati", Toast.LENGTH_SHORT).show()
         }
 
         binding.btnRotateTest.setOnClickListener {
             simulatedOffset = if (simulatedOffset == 0f) 25f else 0f
+            val effectiveAzimuth = (lastRawAzimuth + simulatedOffset + 360f) % 360f
+            updateCompassUI(effectiveAzimuth, currentQiblaBearing)
         }
     }
 
-    private fun fetchRealUserLocation() {
-        locationHelper.getUserLocation { lat, lng, isSuccess ->
+    private fun fetchActiveLocation() {
+        binding.tvLocation.text = "Mendeteksi lokasi..."
+        binding.tvKaabaDistance.text = "..."
+        binding.tvNextPrayerInfo.text = "Memuat..."
+
+        locationHelper.getActiveLocation { lat, lng, isCustom, isGpsSuccess ->
+            if (_binding == null) return@getActiveLocation
+
             userLat = lat
             userLng = lng
+            loadedLat = lat
+            loadedLng = lng
+            loadedIsCustom = isCustom
 
-            compassHelper.userLat = lat
-            compassHelper.userLng = lng
+            // Perbarui koordinat pada sensor kompas & langsung hitung ulang arah kiblatnya
+            val updatedBearing = compassHelper.updateLocation(lat, lng)
+            currentQiblaBearing = updatedBearing
+            val effectiveAzimuth = (lastRawAzimuth + simulatedOffset + 360f) % 360f
+            updateCompassUI(effectiveAzimuth, updatedBearing)
 
-            if (isSuccess) {
-                binding.tvLocation.text = String.format(Locale.getDefault(), "GPS: %.4f, %.4f", lat, lng)
+            if (isCustom || isGpsSuccess) {
+                val cachedName = if (isCustom) locationHelper.getSavedLocationName() else null
+                if (!cachedName.isNullOrBlank()) {
+                    binding.tvLocation.text = cachedName
+                } else {
+                    binding.tvLocation.text = String.format(Locale.US, "%.4f, %.4f", lat, lng)
+                    resolveAddressName(lat, lng, isCustom)
+                }
             } else {
                 binding.tvLocation.text = "Bandung, Jawa Barat (Default)"
             }
 
-            // 1. Hitung Jarak Real ke Ka'bah
+            // 1. Hitung Jarak Real ke Ka'bah sesuai lokasi aktif
             updateKaabaDistanceCard(lat, lng)
 
-            // 2. Load Jadwal Sholat Berikutnya + Zona Waktu (WIB/WITA/WIT)
+            // 2. Load Jadwal Sholat Berikutnya + Zona Waktu sesuai koordinat lokasi
             fetchNextPrayerTime(lat, lng)
         }
     }
 
-    // Algorithma Hitung Jarak Lurus Titik GPS ke Ka'bah (Mekkah)
+    private fun resolveAddressName(lat: Double, lng: Double, isCustom: Boolean) {
+        val ctx = context ?: return
+        val geocoder = Geocoder(ctx, Locale("id", "ID"))
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            geocoder.getFromLocation(lat, lng, 1) { addresses ->
+                if (_binding == null) return@getFromLocation
+                val addressText = formatAddress(addresses.firstOrNull())
+                if (isCustom) locationHelper.updateSavedLocationName(addressText)
+                handler.post {
+                    _binding?.tvLocation?.text = addressText
+                }
+            }
+        } else {
+            geocodeExecutor.execute {
+                try {
+                    @Suppress("DEPRECATION")
+                    val addresses = geocoder.getFromLocation(lat, lng, 1)
+                    val addressText = formatAddress(addresses?.firstOrNull())
+                    if (isCustom) locationHelper.updateSavedLocationName(addressText)
+                    handler.post {
+                        _binding?.tvLocation?.text = addressText
+                    }
+                } catch (e: Exception) {
+                    handler.post {
+                        _binding?.tvLocation?.text = String.format(Locale.US, "%.4f, %.4f", lat, lng)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun formatAddress(address: Address?): String {
+        if (address == null) return "Lokasi Pengguna Aktif"
+        val district = address.subLocality ?: address.locality ?: ""
+        val city = address.subAdminArea ?: address.adminArea ?: ""
+        return when {
+            district.isNotEmpty() && city.isNotEmpty() -> "$district, $city"
+            city.isNotEmpty() -> city
+            district.isNotEmpty() -> district
+            else -> address.countryName ?: "Lokasi Terpilih"
+        }
+    }
+
+    // Algoritma Hitung Jarak Lurus Titik Lokasi ke Ka'bah (Mekkah)
     private fun updateKaabaDistanceCard(lat: Double, lng: Double) {
         val userLoc = Location("userLoc").apply {
             latitude = lat
@@ -107,21 +187,30 @@ class CompassFragment : Fragment() {
         _binding?.tvKaabaDistance?.text = String.format(Locale.getDefault(), "%,.0f km", distanceInKm)
     }
 
-    // Deteksi Zona Waktu Indonesia (WIB / WITA / WIT / Local)
-    private fun getLocalTimezoneLabel(): String {
-        val tz = TimeZone.getDefault()
-        val tzId = tz.id
-
-        return when {
-            tzId.contains("Jakarta") || tzId.contains("Pontianak") || tz.rawOffset == 7 * 3600 * 1000 -> "WIB"
-            tzId.contains("Makassar") || tzId.contains("Ujung_Pandang") || tz.rawOffset == 8 * 3600 * 1000 -> "WITA"
-            tzId.contains("Jayapura") || tz.rawOffset == 9 * 3600 * 1000 -> "WIT"
-            else -> tz.getDisplayName(false, TimeZone.SHORT, Locale.getDefault())
+    // Deteksi Zona Waktu (WIB / WITA / WIT / GMT±X) berdasarkan koordinat lokasi
+    private fun getTimezoneForCoordinates(lat: Double, lng: Double): Pair<TimeZone, String> {
+        val isIndonesia = lat in -11.5..6.5 && lng in 94.5..141.5
+        if (isIndonesia) {
+            return when {
+                lng < 115.0 -> Pair(TimeZone.getTimeZone("GMT+07:00"), "WIB")
+                lng < 130.0 -> Pair(TimeZone.getTimeZone("GMT+08:00"), "WITA")
+                else -> Pair(TimeZone.getTimeZone("GMT+09:00"), "WIT")
+            }
         }
+
+        val offsetHours = (lng / 15.0).roundToInt().coerceIn(-12, 14)
+        val sign = if (offsetHours >= 0) "+" else "-"
+        val absHours = abs(offsetHours)
+        val tzId = String.format(Locale.US, "GMT%s%02d:00", sign, absHours)
+        val label = if (offsetHours == 0) "UTC" else "GMT$sign$absHours"
+        return Pair(TimeZone.getTimeZone(tzId), label)
     }
 
     private fun fetchNextPrayerTime(lat: Double, lng: Double) {
-        val dateFormat = SimpleDateFormat("dd-MM-yyyy", Locale.getDefault())
+        val (targetTz, tzLabel) = getTimezoneForCoordinates(lat, lng)
+        val dateFormat = SimpleDateFormat("dd-MM-yyyy", Locale.getDefault()).apply {
+            timeZone = targetTz
+        }
         val todayStr = dateFormat.format(Date())
 
         ApiConfig.getApiService().getTimingsByCoordinates(todayStr, lat, lng, 20)
@@ -133,7 +222,6 @@ class CompassFragment : Fragment() {
                     if (_binding == null) return
                     if (response.isSuccessful && response.body() != null) {
                         val timings = response.body()!!.data.timings
-                        val tzLabel = getLocalTimezoneLabel()
 
                         val prayerMap = listOf(
                             "Subuh" to cleanTime(timings.fajr),
@@ -143,7 +231,7 @@ class CompassFragment : Fragment() {
                             "Isya" to cleanTime(timings.isha)
                         )
 
-                        determineNextPrayer(prayerMap, tzLabel)
+                        determineNextPrayer(prayerMap, targetTz, tzLabel)
                     } else {
                         _binding?.tvNextPrayerInfo?.text = "- / -"
                     }
@@ -160,8 +248,12 @@ class CompassFragment : Fragment() {
         return rawTime.split(" ")[0]
     }
 
-    private fun determineNextPrayer(prayers: List<Pair<String, String>>, tzLabel: String) {
-        val now = Calendar.getInstance()
+    private fun determineNextPrayer(
+        prayers: List<Pair<String, String>>,
+        targetTz: TimeZone,
+        tzLabel: String
+    ) {
+        val now = Calendar.getInstance(targetTz)
         val currentMillis = now.timeInMillis
         val timeFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
 
@@ -172,11 +264,12 @@ class CompassFragment : Fragment() {
             try {
                 val parsedDate = timeFormat.parse(timeStr)
                 if (parsedDate != null) {
-                    val prayerCal = Calendar.getInstance().apply {
-                        val temp = Calendar.getInstance().apply { time = parsedDate }
+                    val temp = Calendar.getInstance().apply { time = parsedDate }
+                    val prayerCal = Calendar.getInstance(targetTz).apply {
                         set(Calendar.HOUR_OF_DAY, temp.get(Calendar.HOUR_OF_DAY))
                         set(Calendar.MINUTE, temp.get(Calendar.MINUTE))
                         set(Calendar.SECOND, 0)
+                        set(Calendar.MILLISECOND, 0)
                     }
 
                     if (prayerCal.timeInMillis > currentMillis) {
@@ -202,10 +295,26 @@ class CompassFragment : Fragment() {
 
     private fun setupCompassSensor() {
         compassHelper = CompassSensorHelper(requireContext()) { trueAzimuth, qiblaBearing ->
+            if (_binding == null) return@CompassSensorHelper
+            lastRawAzimuth = trueAzimuth
             currentQiblaBearing = qiblaBearing
             val effectiveAzimuth = (trueAzimuth + simulatedOffset + 360f) % 360f
 
             updateCompassUI(effectiveAzimuth, qiblaBearing)
+        }
+    }
+
+    private fun getCardinalDirectionLabel(bearing: Float): String {
+        val normalized = (bearing + 360f) % 360f
+        return when {
+            normalized >= 337.5f || normalized < 22.5f -> "Utara"
+            normalized < 67.5f -> "Timur Laut"
+            normalized < 112.5f -> "Timur"
+            normalized < 157.5f -> "Tenggara"
+            normalized < 202.5f -> "Selatan"
+            normalized < 247.5f -> "Barat Daya"
+            normalized < 292.5f -> "Barat"
+            else -> "Barat Laut"
         }
     }
 
@@ -217,6 +326,7 @@ class CompassFragment : Fragment() {
         if (diff > 180) diff = 360 - diff
 
         val isAligned = diff < 4.0f
+        val cardinalLabel = getCardinalDirectionLabel(qiblaBearing)
 
         binding.azimuthValue.text = String.format(Locale.getDefault(), "%.1f°", qiblaBearing)
 
@@ -226,20 +336,40 @@ class CompassFragment : Fragment() {
             binding.alignmentText.setTextColor(
                 ContextCompat.getColor(requireContext(), R.color.on_primary_container_light)
             )
-            binding.tvAzimuthSub.text = "Arah Barat Laut • Deviasi 0.0°"
+            binding.tvAzimuthSub.text = "Arah $cardinalLabel • Deviasi 0.0°"
         } else {
             binding.alignmentPill.setBackgroundResource(R.drawable.bg_status_misaligned_pill)
             binding.alignmentText.text = "Putar Perangkat ke Arah Kiblat"
             binding.alignmentText.setTextColor(
                 ContextCompat.getColor(requireContext(), R.color.on_secondary_container_light)
             )
-            binding.tvAzimuthSub.text = String.format(Locale.getDefault(), "Arah Barat Laut • Deviasi %.1f°", diff)
+            binding.tvAzimuthSub.text = String.format(
+                Locale.getDefault(),
+                "Arah %s • Deviasi %.1f°",
+                cardinalLabel,
+                diff
+            )
         }
     }
 
     override fun onResume() {
         super.onResume()
         compassHelper.start()
+
+        // Deteksi otomatis jika lokasi baru saja dipindahkan atau di-reset dari tab Peta / Jadwal
+        if (::locationHelper.isInitialized && loadedIsCustom != null) {
+            val currentCustom = locationHelper.isUsingCustomLocation()
+            val savedCoords = locationHelper.getSavedCustomCoordinates()
+            val hasChanged = if (currentCustom && savedCoords != null) {
+                loadedIsCustom != true || loadedLat != savedCoords.first || loadedLng != savedCoords.second
+            } else {
+                loadedIsCustom == true
+            }
+
+            if (hasChanged) {
+                fetchActiveLocation()
+            }
+        }
     }
 
     override fun onPause() {
@@ -249,6 +379,8 @@ class CompassFragment : Fragment() {
 
     override fun onDestroyView() {
         super.onDestroyView()
+        handler.removeCallbacksAndMessages(null)
+        geocodeExecutor.shutdownNow()
         _binding = null
     }
 }

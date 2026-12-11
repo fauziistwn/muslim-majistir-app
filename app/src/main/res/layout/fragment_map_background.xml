@@ -131,7 +131,7 @@
                     android:layout_alignParentStart="true"
                     android:layout_centerVertical="true"
                     android:layout_marginEnd="8dp"
-                    android:layout_toStartOf="@id/fl_refresh_container"
+                    android:layout_toStartOf="@id/fl_reset_container"
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
 
@@ -155,19 +155,32 @@
                 </LinearLayout>
 
                 <FrameLayout
-                    android:id="@+id/fl_refresh_container"
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
+                    android:id="@+id/fl_reset_container"
+                    android:layout_width="wrap_content"
+                    android:layout_height="34dp"
                     android:layout_alignParentEnd="true"
                     android:layout_centerVertical="true">
 
-                    <ImageButton
-                        android:id="@+id/btn_refresh_location"
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:background="?attr/selectableItemBackgroundBorderless"
-                        android:src="@android:drawable/ic_popup_sync"
-                        app:tint="@color/primary_emerald" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_reset_location"
+                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="34dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:minWidth="0dp"
+                        android:paddingHorizontal="12dp"
+                        android:text="Reset"
+                        android:textAllCaps="false"
+                        android:textColor="@color/primary_emerald"
+                        android:textSize="12sp"
+                        android:textStyle="bold"
+                        app:backgroundTint="@color/primary_container_light"
+                        app:cornerRadius="12dp"
+                        app:icon="@android:drawable/ic_menu_revert"
+                        app:iconPadding="4dp"
+                        app:iconSize="16dp"
+                        app:iconTint="@color/primary_emerald" />
 
                     <ProgressBar
                         android:id="@+id/progress_refresh"
@@ -187,6 +200,14 @@
                 android:text="Koordinat GPS: --, --"
                 android:textColor="@color/text_secondary_light"
                 android:textSize="12sp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="Ketuk peta atau geser pin untuk memindahkan lokasi"
+                android:textColor="@color/text_secondary_light"
+                android:textSize="11sp" />
 
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
