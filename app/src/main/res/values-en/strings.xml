@@ -64,4 +64,14 @@
     <string name="settings_language_title">Language</string>
     <string name="btn_apply">Apply</string>
     <string name="btn_cancel">Cancel</string>
+
+    <!-- Settings Full Page -->
+    <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_section_prayer">Location &amp; Prayer</string>
+    <string name="settings_location_title">Location Source</string>
+    <string name="settings_location_reset_msg">Prayer times are currently using a custom pin selected on the map. Reset back to automatic GPS?</string>
+    <string name="settings_calc_method_title">Calculation Method</string>
+    <string name="settings_calc_method_value">Kemenag RI (Indonesian Standard)</string>
+    <string name="settings_section_about">About App</string>
+    <string name="settings_version_title">App Version</string>
 </resources>

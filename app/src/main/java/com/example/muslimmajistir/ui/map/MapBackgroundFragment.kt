@@ -94,7 +94,7 @@ class MapBackgroundFragment : Fragment() {
 
     private fun setupListeners() {
         binding.btnSettings.setOnClickListener {
-            SettingsDialogHelper.show(requireContext())
+            startActivity(android.content.Intent(requireContext(), com.example.muslimmajistir.ui.settings.SettingsActivity::class.java))
         }
 
         binding.btnResetLocation.setOnClickListener {

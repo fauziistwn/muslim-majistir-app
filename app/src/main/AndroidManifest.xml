@@ -36,6 +36,10 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".ui.settings.SettingsActivity"
+            android:exported="false" />
+
         <!-- Receiver Notifikasi Adzan -->
         <receiver
             android:name=".utils.AdhanBroadcastReceiver"

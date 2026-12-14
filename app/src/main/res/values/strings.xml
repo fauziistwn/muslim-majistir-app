@@ -64,4 +64,14 @@
     <string name="settings_language_title">Bahasa</string>
     <string name="btn_apply">Simpan</string>
     <string name="btn_cancel">Batal</string>
+
+    <!-- Halaman Pengaturan (Full Page) -->
+    <string name="settings_section_appearance">Tampilan</string>
+    <string name="settings_section_prayer">Lokasi &amp; Jadwal Sholat</string>
+    <string name="settings_location_title">Sumber Lokasi</string>
+    <string name="settings_location_reset_msg">Saat ini jadwal menggunakan titik lokasi yang dipindahkan di peta. Reset kembali ke GPS otomatis?</string>
+    <string name="settings_calc_method_title">Metode Perhitungan</string>
+    <string name="settings_calc_method_value">Kemenag RI (Standar Indonesia)</string>
+    <string name="settings_section_about">Tentang Aplikasi</string>
+    <string name="settings_version_title">Versi Aplikasi</string>
 </resources>

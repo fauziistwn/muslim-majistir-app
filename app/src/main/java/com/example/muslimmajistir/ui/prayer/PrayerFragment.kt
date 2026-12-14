@@ -97,7 +97,7 @@ class PrayerFragment : Fragment() {
         setupRecyclerView()
 
         binding.btnSettings.setOnClickListener {
-            SettingsDialogHelper.show(requireContext())
+            startActivity(android.content.Intent(requireContext(), com.example.muslimmajistir.ui.settings.SettingsActivity::class.java))
         }
 
         binding.pillLocation.setOnClickListener {

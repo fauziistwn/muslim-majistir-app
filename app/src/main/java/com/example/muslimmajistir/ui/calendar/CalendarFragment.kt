@@ -64,7 +64,7 @@ class CalendarFragment : Fragment() {
         setupRecyclerViews()
 
         binding.btnSettings.setOnClickListener {
-            SettingsDialogHelper.show(requireContext())
+            startActivity(android.content.Intent(requireContext(), com.example.muslimmajistir.ui.settings.SettingsActivity::class.java))
         }
 
         fetchActiveLocationAndLoadCalendar()
