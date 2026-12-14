@@ -23,6 +23,25 @@
     <string name="hero_subtitle_time">Waktu %1$s • Siapkan diri untuk beribadah</string>
     <string name="countdown_format">%1$s dalam %2$02d:%3$02d:%4$02d</string>
 
+    <!-- Nama & Subjudul Waktu Sholat -->
+    <string name="prayer_imsak">Imsak</string>
+    <string name="prayer_fajr">Subuh</string>
+    <string name="prayer_sunrise">Terbit</string>
+    <string name="prayer_dhuhr">Dzuhur</string>
+    <string name="prayer_asr">Ashar</string>
+    <string name="prayer_maghrib">Maghrib</string>
+    <string name="prayer_isha">Isya</string>
+
+    <string name="subtitle_imsak">Menjelang Fajar</string>
+    <string name="subtitle_fajr">Fajar</string>
+    <string name="subtitle_sunrise">Matahari Terbit</string>
+    <string name="subtitle_dhuhr">Tengah Hari</string>
+    <string name="subtitle_asr">Sore Hari</string>
+    <string name="subtitle_maghrib">Matahari Terbenam</string>
+    <string name="subtitle_isha">Malam Hari</string>
+    <string name="subtitle_upcoming_format">%1$s • Berikutnya</string>
+    <string name="subtitle_tomorrow_format">%1$s • Besok</string>
+
     <!-- Halaman Peta -->
     <string name="btn_reset">Reset</string>
     <string name="map_hint_move_pin">Ketuk peta atau geser pin untuk memindahkan lokasi</string>

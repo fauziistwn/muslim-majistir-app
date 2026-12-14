@@ -226,11 +226,11 @@ class CompassFragment : Fragment() {
                         val timings = response.body()!!.data.timings
 
                         val prayerMap = listOf(
-                            "Subuh" to cleanTime(timings.fajr),
-                            "Dzuhur" to cleanTime(timings.dhuhr),
-                            "Ashar" to cleanTime(timings.asr),
-                            "Maghrib" to cleanTime(timings.maghrib),
-                            "Isya" to cleanTime(timings.isha)
+                            getString(R.string.prayer_fajr) to cleanTime(timings.fajr),
+                            getString(R.string.prayer_dhuhr) to cleanTime(timings.dhuhr),
+                            getString(R.string.prayer_asr) to cleanTime(timings.asr),
+                            getString(R.string.prayer_maghrib) to cleanTime(timings.maghrib),
+                            getString(R.string.prayer_isha) to cleanTime(timings.isha)
                         )
 
                         determineNextPrayer(prayerMap, targetTz, tzLabel)

@@ -1,6 +1,7 @@
 package com.example.muslimmajistir.ui.prayer
 
 import android.Manifest
+import android.content.Intent
 import android.location.Address
 import android.location.Geocoder
 import android.os.Build
@@ -21,9 +22,9 @@ import com.example.muslimmajistir.data.model.PrayerItem
 import com.example.muslimmajistir.data.preferences.PreferenceManager
 import com.example.muslimmajistir.databinding.FragmentPrayerBinding
 import com.example.muslimmajistir.model.AladhanTimingsResponse
+import com.example.muslimmajistir.ui.settings.SettingsActivity
 import com.example.muslimmajistir.utils.AdhanNotificationHelper
 import com.example.muslimmajistir.utils.LocationHelper
-import com.example.muslimmajistir.utils.SettingsDialogHelper
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import retrofit2.Call
 import retrofit2.Callback
@@ -62,7 +63,8 @@ class PrayerFragment : Fragment() {
     private var targetNextPrayerTimeMillis: Long = 0
     private var nextPrayerName: String = ""
 
-    private val farduPrayers = setOf("Subuh", "Dzuhur", "Ashar", "Maghrib", "Isya")
+    // ID 2=Subuh, 4=Dzuhur, 5=Ashar, 6=Maghrib, 7=Isya
+    private val farduPrayerIds = setOf("2", "4", "5", "6", "7")
 
     private val requestPermissionsLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -97,17 +99,17 @@ class PrayerFragment : Fragment() {
         setupRecyclerView()
 
         binding.btnSettings.setOnClickListener {
-            startActivity(android.content.Intent(requireContext(), com.example.muslimmajistir.ui.settings.SettingsActivity::class.java))
+            startActivity(Intent(requireContext(), SettingsActivity::class.java))
         }
 
         binding.pillLocation.setOnClickListener {
             if (locationHelper.isUsingCustomLocation()) {
                 MaterialAlertDialogBuilder(requireContext())
-                    .setTitle("Lokasi Dipindahkan")
-                    .setMessage("Saat ini jadwal mengikuti lokasi pilihan Anda di peta.")
-                    .setPositiveButton("Reset ke Lokasi GPS") { _, _ ->
+                    .setTitle(getString(R.string.settings_location_title))
+                    .setMessage(getString(R.string.settings_location_reset_msg))
+                    .setPositiveButton(getString(R.string.btn_reset)) { _, _ ->
                         locationHelper.clearCustomLocation()
-                        Toast.makeText(requireContext(), "Kembali ke lokasi GPS...", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(requireContext(), getString(R.string.pin_gps_location), Toast.LENGTH_SHORT).show()
                         detectLocationAndFetchPrayerTimes()
                     }
                     .setNegativeButton("Muat Ulang") { _, _ ->
@@ -115,7 +117,7 @@ class PrayerFragment : Fragment() {
                     }
                     .show()
             } else {
-                Toast.makeText(requireContext(), "Memperbarui lokasi...", Toast.LENGTH_SHORT).show()
+                Toast.makeText(requireContext(), getString(R.string.detecting_location), Toast.LENGTH_SHORT).show()
                 detectLocationAndFetchPrayerTimes()
             }
         }
@@ -127,7 +129,6 @@ class PrayerFragment : Fragment() {
         super.onResume()
         if (!::locationHelper.isInitialized) return
 
-        // Jika pengguna baru memindahkan atau mereset lokasi di tab Peta, muat ulang jadwal otomatis
         val currentCustom = locationHelper.isUsingCustomLocation()
         val savedCoords = locationHelper.getSavedCustomCoordinates()
         val hasChanged = if (currentCustom && savedCoords != null) {
@@ -182,7 +183,7 @@ class PrayerFragment : Fragment() {
 
     private fun resolveAddressName(lat: Double, lng: Double, isCustom: Boolean) {
         val ctx = context ?: return
-        val geocoder = Geocoder(ctx, Locale("id", "ID"))
+        val geocoder = Geocoder(ctx, Locale.getDefault())
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             geocoder.getFromLocation(lat, lng, 1) { addresses ->
@@ -205,7 +206,11 @@ class PrayerFragment : Fragment() {
                     }
                 } catch (e: Exception) {
                     handler.post {
-                        _binding?.tvLocation?.text = if (isCustom) "Lokasi Terpilih" else "Lokasi Pengguna Aktif"
+                        _binding?.tvLocation?.text = if (isCustom) {
+                            getString(R.string.pin_selected_location)
+                        } else {
+                            getString(R.string.pin_gps_location)
+                        }
                     }
                 }
             }
@@ -213,14 +218,14 @@ class PrayerFragment : Fragment() {
     }
 
     private fun formatAddress(address: Address?): String {
-        if (address == null) return "Lokasi Pengguna Aktif"
+        if (address == null) return getString(R.string.pin_gps_location)
         val district = address.subLocality ?: address.locality ?: ""
         val city = address.subAdminArea ?: address.adminArea ?: ""
         return when {
             district.isNotEmpty() && city.isNotEmpty() -> "$district, $city"
             city.isNotEmpty() -> city
             district.isNotEmpty() -> district
-            else -> address.countryName ?: "Lokasi Pengguna Aktif"
+            else -> address.countryName ?: getString(R.string.pin_gps_location)
         }
     }
 
@@ -248,20 +253,28 @@ class PrayerFragment : Fragment() {
         }
     }
 
-    private fun isFarduPrayer(name: String): Boolean {
-        return name in farduPrayers
+    private fun isFarduPrayer(id: String): Boolean = id in farduPrayerIds
+
+    private fun getPrefKeyById(id: String): String = when (id) {
+        "1" -> "Imsak"
+        "2" -> "Subuh"
+        "3" -> "Terbit"
+        "4" -> "Dzuhur"
+        "5" -> "Ashar"
+        "6" -> "Maghrib"
+        else -> "Isya"
     }
 
-    private fun getInitialMode(name: String): NotificationMode {
-        val savedMode = preferenceManager.getNotificationMode(name)
-        return if (!isFarduPrayer(name) && savedMode == NotificationMode.ADZAN) {
+    private fun getInitialMode(id: String): NotificationMode {
+        val prefKey = getPrefKeyById(id)
+        val savedMode = preferenceManager.getNotificationMode(prefKey)
+        return if (!isFarduPrayer(id) && savedMode == NotificationMode.ADZAN) {
             NotificationMode.NOTIFICATION
         } else {
             savedMode
         }
     }
 
-    // Menyesuaikan TimeZone dan label (WIB / WITA / WIT / GMT±X) berdasarkan koordinat lokasi
     private fun getTimezoneForCoordinates(lat: Double, lng: Double): Pair<TimeZone, String> {
         val isIndonesia = lat in -11.5..6.5 && lng in 94.5..141.5
         if (isIndonesia) {
@@ -289,7 +302,6 @@ class PrayerFragment : Fragment() {
         }
         val todayStr = dateFormat.format(Date())
 
-        // Memanggil API dengan method = 20 (Metode Standar Kemenag RI)
         ApiConfig.getApiService().getTimingsByCoordinates(todayStr, userLat, userLng, 20)
             .enqueue(object : Callback<AladhanTimingsResponse> {
                 override fun onResponse(
@@ -307,21 +319,69 @@ class PrayerFragment : Fragment() {
                         binding.tvHijriDate.text = "${hijri.day} ${hijri.month.en} ${hijri.year} H"
 
                         val rawList = listOf(
-                            PrayerItem("1", "Imsak", "Pre-Dawn", cleanTime(timings.imsak ?: "03:53"), android.R.drawable.ic_menu_today, notificationMode = getInitialMode("Imsak")),
-                            PrayerItem("2", "Subuh", "Dawn", cleanTime(timings.fajr), android.R.drawable.ic_menu_today, notificationMode = getInitialMode("Subuh")),
-                            PrayerItem("3", "Terbit", "Sunrise", cleanTime(timings.sunrise ?: "05:23"), android.R.drawable.ic_menu_day, notificationMode = getInitialMode("Terbit")),
-                            PrayerItem("4", "Dzuhur", "Midday", cleanTime(timings.dhuhr), android.R.drawable.ic_menu_day, notificationMode = getInitialMode("Dzuhur")),
-                            PrayerItem("5", "Ashar", "Afternoon", cleanTime(timings.asr), android.R.drawable.ic_menu_day, notificationMode = getInitialMode("Ashar")),
-                            PrayerItem("6", "Maghrib", "Sunset", cleanTime(timings.maghrib), android.R.drawable.ic_menu_agenda, notificationMode = getInitialMode("Maghrib")),
-                            PrayerItem("7", "Isya", "Night", cleanTime(timings.isha), android.R.drawable.ic_menu_recent_history, notificationMode = getInitialMode("Isya"))
+                            PrayerItem(
+                                id = "1",
+                                name = getString(R.string.prayer_imsak),
+                                subtitle = getString(R.string.subtitle_imsak),
+                                time = cleanTime(timings.imsak ?: "03:53"),
+                                iconResId = R.drawable.ic_prayer_imsak,
+                                notificationMode = getInitialMode("1")
+                            ),
+                            PrayerItem(
+                                id = "2",
+                                name = getString(R.string.prayer_fajr),
+                                subtitle = getString(R.string.subtitle_fajr),
+                                time = cleanTime(timings.fajr),
+                                iconResId = R.drawable.ic_prayer_fajr,
+                                notificationMode = getInitialMode("2")
+                            ),
+                            PrayerItem(
+                                id = "3",
+                                name = getString(R.string.prayer_sunrise),
+                                subtitle = getString(R.string.subtitle_sunrise),
+                                time = cleanTime(timings.sunrise ?: "05:23"),
+                                iconResId = R.drawable.ic_prayer_sunrise,
+                                notificationMode = getInitialMode("3")
+                            ),
+                            PrayerItem(
+                                id = "4",
+                                name = getString(R.string.prayer_dhuhr),
+                                subtitle = getString(R.string.subtitle_dhuhr),
+                                time = cleanTime(timings.dhuhr),
+                                iconResId = R.drawable.ic_prayer_dhuhr,
+                                notificationMode = getInitialMode("4")
+                            ),
+                            PrayerItem(
+                                id = "5",
+                                name = getString(R.string.prayer_asr),
+                                subtitle = getString(R.string.subtitle_asr),
+                                time = cleanTime(timings.asr),
+                                iconResId = R.drawable.ic_prayer_asr,
+                                notificationMode = getInitialMode("5")
+                            ),
+                            PrayerItem(
+                                id = "6",
+                                name = getString(R.string.prayer_maghrib),
+                                subtitle = getString(R.string.subtitle_maghrib),
+                                time = cleanTime(timings.maghrib),
+                                iconResId = R.drawable.ic_prayer_maghrib,
+                                notificationMode = getInitialMode("6")
+                            ),
+                            PrayerItem(
+                                id = "7",
+                                name = getString(R.string.prayer_isha),
+                                subtitle = getString(R.string.subtitle_isha),
+                                time = cleanTime(timings.isha),
+                                iconResId = R.drawable.ic_prayer_isha,
+                                notificationMode = getInitialMode("7")
+                            )
                         )
 
                         determineNextPrayerAndUpdateUI(rawList)
                     } else {
                         binding.tvHijriDate.text = "-"
-                        binding.tvHeroCountdown.text = "Gagal memuat"
-                        binding.tvHeroSubtitle.text = "Tidak dapat mengambil jadwal sholat"
-                        Toast.makeText(context, "Gagal memuat jadwal sholat", Toast.LENGTH_SHORT).show()
+                        binding.tvHeroCountdown.text = getString(R.string.offline_status)
+                        binding.tvHeroSubtitle.text = getString(R.string.check_internet)
                     }
                 }
 
@@ -331,14 +391,11 @@ class PrayerFragment : Fragment() {
                     binding.tvHijriDate.text = "-"
                     binding.tvHeroCountdown.text = getString(R.string.offline_status)
                     binding.tvHeroSubtitle.text = getString(R.string.check_internet)
-                    Toast.makeText(context, "Error koneksi", Toast.LENGTH_SHORT).show()
                 }
             })
     }
 
-    private fun cleanTime(rawTime: String): String {
-        return rawTime.split(" ")[0]
-    }
+    private fun cleanTime(rawTime: String): String = rawTime.split(" ")[0]
 
     private fun determineNextPrayerAndUpdateUI(rawList: List<PrayerItem>) {
         val (targetTz, tzLabel) = getTimezoneForCoordinates(userLat, userLng)
@@ -371,7 +428,10 @@ class PrayerFragment : Fragment() {
                 foundNext = true
                 targetNextPrayerTimeMillis = prayerCal.timeInMillis
                 nextPrayerName = item.name
-                item.copy(isActive = true, subtitle = "${item.subtitle} • Upcoming")
+                item.copy(
+                    isActive = true,
+                    subtitle = getString(R.string.subtitle_upcoming_format, item.subtitle)
+                )
             } else {
                 item.copy(isActive = false)
             }
@@ -390,13 +450,16 @@ class PrayerFragment : Fragment() {
             }
             targetNextPrayerTimeMillis = tempCal.timeInMillis
             nextPrayerName = imsakItem.name
-            updatedList[0] = imsakItem.copy(isActive = true, subtitle = "Pre-Dawn • Tomorrow")
+            updatedList[0] = imsakItem.copy(
+                isActive = true,
+                subtitle = getString(R.string.subtitle_tomorrow_format, imsakItem.subtitle)
+            )
         }
 
         val activeItem = updatedList.firstOrNull { it.isActive } ?: updatedList[0]
 
         binding.tvNextPrayerTime.text = "${activeItem.time} $tzLabel"
-        binding.tvHeroSubtitle.text = if (isFarduPrayer(activeItem.name)) {
+        binding.tvHeroSubtitle.text = if (isFarduPrayer(activeItem.id)) {
             getString(R.string.hero_subtitle_prayer, activeItem.name)
         } else {
             getString(R.string.hero_subtitle_time, activeItem.name)
@@ -437,14 +500,14 @@ class PrayerFragment : Fragment() {
     }
 
     private fun showNotificationDialog(item: PrayerItem, position: Int) {
-        val availableModes = if (isFarduPrayer(item.name)) {
+        val availableModes = if (isFarduPrayer(item.id)) {
             NotificationMode.values().toList()
         } else {
             NotificationMode.values().filter { it != NotificationMode.ADZAN }
         }
 
         val options = availableModes.map { mode ->
-            if (mode == NotificationMode.ADZAN && item.name == "Subuh") {
+            if (mode == NotificationMode.ADZAN && item.id == "2") {
                 "Suara Adzan"
             } else {
                 mode.title
@@ -459,7 +522,7 @@ class PrayerFragment : Fragment() {
                 val selectedMode = availableModes[which]
                 item.notificationMode = selectedMode
 
-                preferenceManager.saveNotificationMode(item.name, selectedMode)
+                preferenceManager.saveNotificationMode(getPrefKeyById(item.id), selectedMode)
                 notificationHelper.schedulePrayerAlarm(item)
 
                 adapter.notifyItemChanged(position)
