@@ -45,19 +45,21 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="8dp"
-                        android:text="Muslim Majistir"
+                        android:text="@string/app_name"
                         android:textColor="@color/text_primary_light"
                         android:textSize="20sp"
                         android:textStyle="bold" />
                 </LinearLayout>
 
-                <ImageView
-                    android:id="@+id/btn_notification"
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
+                <ImageButton
+                    android:id="@+id/btn_settings"
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
                     android:layout_alignParentEnd="true"
                     android:layout_centerVertical="true"
-                    android:src="@android:drawable/ic_popup_reminder"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/settings_title"
+                    android:src="@android:drawable/ic_menu_preferences"
                     app:tint="@color/text_secondary_light" />
             </RelativeLayout>
 
@@ -96,7 +98,7 @@
                         android:layout_marginStart="6dp"
                         android:ellipsize="end"
                         android:maxLines="1"
-                        android:text="Mendeteksi lokasi..."
+                        android:text="@string/detecting_location"
                         android:textColor="@color/text_primary_light"
                         android:textSize="13sp"
                         android:textStyle="bold" />
@@ -108,7 +110,7 @@
                     android:layout_height="wrap_content"
                     android:layout_alignParentEnd="true"
                     android:layout_centerVertical="true"
-                    android:text="Memuat..."
+                    android:text="@string/loading_text"
                     android:textColor="@color/text_secondary_light"
                     android:textSize="13sp" />
             </RelativeLayout>
@@ -140,7 +142,7 @@
                             android:background="@drawable/bg_badge_next_prayer"
                             android:paddingHorizontal="10dp"
                             android:paddingVertical="4dp"
-                            android:text="• Next Prayer"
+                            android:text="@string/next_prayer_badge"
                             android:textColor="@color/on_secondary_container_light"
                             android:textSize="12sp"
                             android:textStyle="bold" />
@@ -160,7 +162,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
-                        android:text="Memuat..."
+                        android:text="@string/loading_text"
                         android:textColor="@android:color/white"
                         android:textSize="26sp"
                         android:textStyle="bold" />
@@ -170,7 +172,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
-                        android:text="Harap tunggu..."
+                        android:text="@string/please_wait"
                         android:textColor="@color/primary_container_light"
                         android:textSize="13sp" />
 
@@ -189,7 +191,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Daily Prayer Schedule"
+                    android:text="@string/daily_prayer_schedule"
                     android:textColor="@color/text_primary_light"
                     android:textSize="16sp"
                     android:textStyle="bold" />
@@ -198,7 +200,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_alignParentEnd="true"
-                    android:text="5 Prayers"
+                    android:text="@string/five_prayers"
                     android:textColor="@color/text_secondary_light"
                     android:textSize="12sp" />
             </RelativeLayout>

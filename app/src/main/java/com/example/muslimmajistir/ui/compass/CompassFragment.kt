@@ -19,6 +19,7 @@ import com.example.muslimmajistir.databinding.FragmentCompassBinding
 import com.example.muslimmajistir.model.AladhanTimingsResponse
 import com.example.muslimmajistir.utils.CompassSensorHelper
 import com.example.muslimmajistir.utils.LocationHelper
+import com.example.muslimmajistir.utils.SettingsDialogHelper
 import retrofit2.Call
 import retrofit2.Callback
 import retrofit2.Response
@@ -72,6 +73,7 @@ class CompassFragment : Fragment() {
         setupCompassSensor()
         fetchActiveLocation()
 
+
         binding.btnCalibrate.setOnClickListener {
             simulatedOffset = 0f
             val effectiveAzimuth = (lastRawAzimuth + 360f) % 360f
@@ -87,9 +89,9 @@ class CompassFragment : Fragment() {
     }
 
     private fun fetchActiveLocation() {
-        binding.tvLocation.text = "Mendeteksi lokasi..."
+        binding.tvLocation.text = getString(R.string.detecting_location)
         binding.tvKaabaDistance.text = "..."
-        binding.tvNextPrayerInfo.text = "Memuat..."
+        binding.tvNextPrayerInfo.text = getString(R.string.loading_text)
 
         locationHelper.getActiveLocation { lat, lng, isCustom, isGpsSuccess ->
             if (_binding == null) return@getActiveLocation
@@ -115,7 +117,7 @@ class CompassFragment : Fragment() {
                     resolveAddressName(lat, lng, isCustom)
                 }
             } else {
-                binding.tvLocation.text = "Bandung, Jawa Barat (Default)"
+                binding.tvLocation.text = getString(R.string.default_location_bandung)
             }
 
             // 1. Hitung Jarak Real ke Ka'bah sesuai lokasi aktif
@@ -239,7 +241,7 @@ class CompassFragment : Fragment() {
 
                 override fun onFailure(call: Call<AladhanTimingsResponse>, t: Throwable) {
                     if (_binding == null) return
-                    _binding?.tvNextPrayerInfo?.text = "Offline"
+                    _binding?.tvNextPrayerInfo?.text = getString(R.string.offline_status)
                 }
             })
     }
@@ -332,14 +334,14 @@ class CompassFragment : Fragment() {
 
         if (isAligned) {
             binding.alignmentPill.setBackgroundResource(R.drawable.bg_status_aligned_pill)
-            binding.alignmentText.text = "Terkalibrasi • Arah Tepat"
+            binding.alignmentText.text = getString(R.string.aligned_qibla_status)
             binding.alignmentText.setTextColor(
                 ContextCompat.getColor(requireContext(), R.color.on_primary_container_light)
             )
             binding.tvAzimuthSub.text = "Arah $cardinalLabel • Deviasi 0.0°"
         } else {
             binding.alignmentPill.setBackgroundResource(R.drawable.bg_status_misaligned_pill)
-            binding.alignmentText.text = "Putar Perangkat ke Arah Kiblat"
+            binding.alignmentText.text = getString(R.string.align_qibla_prompt)
             binding.alignmentText.setTextColor(
                 ContextCompat.getColor(requireContext(), R.color.on_secondary_container_light)
             )

@@ -9,12 +9,14 @@ import com.example.muslimmajistir.ui.calendar.CalendarFragment
 import com.example.muslimmajistir.ui.compass.CompassFragment
 import com.example.muslimmajistir.ui.map.MapBackgroundFragment
 import com.example.muslimmajistir.ui.prayer.PrayerFragment
+import com.example.muslimmajistir.utils.SettingsDialogHelper
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        SettingsDialogHelper.applySavedSettings(this)
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)

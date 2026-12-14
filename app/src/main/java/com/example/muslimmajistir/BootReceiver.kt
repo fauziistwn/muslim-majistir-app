@@ -4,7 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.example.muslimmajistir.api.ApiConfig
-import com.example.muslimmajistir.data.model.AladhanTimingsResponse
+import com.example.muslimmajistir.model.AladhanTimingsResponse
 import com.example.muslimmajistir.data.model.NotificationMode
 import com.example.muslimmajistir.data.model.PrayerItem
 import com.example.muslimmajistir.data.preferences.PreferenceManager

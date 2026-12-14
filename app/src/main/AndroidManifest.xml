@@ -19,9 +19,6 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
 
-    <!-- Tambahkan di bagian <uses-permission> -->
-    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
@@ -39,13 +36,13 @@
             </intent-filter>
         </activity>
 
-        <!-- Receiver Notifikasi Adzan & Boot -->
+        <!-- Receiver Notifikasi Adzan -->
         <receiver
             android:name=".utils.AdhanBroadcastReceiver"
             android:enabled="true"
             android:exported="false" />
 
-        <!-- Tambahkan di dalam tag <application> -->
+        <!-- Receiver Reschedule Alarm Setelah HP Restart -->
         <receiver
             android:name=".utils.BootReceiver"
             android:enabled="true"
@@ -63,6 +60,16 @@
             android:enabled="true"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+
+        <!-- Simpan pilihan bahasa otomatis di Android 12 ke bawah -->
+        <service
+            android:name="androidx.appcompat.app.AppLocalesMetadataHolderService"
+            android:enabled="false"
+            android:exported="false">
+            <meta-data
+                android:name="autoStoreLocales"
+                android:value="true" />
+        </service>
 
     </application>
 

@@ -1,3 +1,67 @@
 <resources>
-    <string name="app_name">MuslimMajistir</string>
+    <string name="app_name">Muslim Majistir</string>
+
+    <!-- Bottom Navigation -->
+    <string name="nav_prayer">Jadwal</string>
+    <string name="nav_map">Peta</string>
+    <string name="nav_compass">Kiblat</string>
+    <string name="nav_calendar">Kalender</string>
+
+    <!-- Umum & Loading -->
+    <string name="loading_text">Memuat...</string>
+    <string name="please_wait">Harap tunggu...</string>
+    <string name="detecting_location">Mendeteksi lokasi...</string>
+    <string name="default_location_bandung">Bandung, Jawa Barat (Default)</string>
+    <string name="offline_status">Offline</string>
+    <string name="check_internet">Periksa koneksi internet Anda</string>
+
+    <!-- Halaman Jadwal Sholat -->
+    <string name="next_prayer_badge">• Sholat Berikutnya</string>
+    <string name="daily_prayer_schedule">Jadwal Sholat Harian</string>
+    <string name="five_prayers">5 Waktu Fardu</string>
+    <string name="hero_subtitle_prayer">Sholat %1$s • Siapkan diri untuk beribadah</string>
+    <string name="hero_subtitle_time">Waktu %1$s • Siapkan diri untuk beribadah</string>
+    <string name="countdown_format">%1$s dalam %2$02d:%3$02d:%4$02d</string>
+
+    <!-- Halaman Peta -->
+    <string name="btn_reset">Reset</string>
+    <string name="map_hint_move_pin">Ketuk peta atau geser pin untuk memindahkan lokasi</string>
+    <string name="pin_selected_location">Lokasi Dipilih</string>
+    <string name="pin_gps_location">Posisi GPS Anda</string>
+
+    <!-- Halaman Kompas Kiblat -->
+    <string name="qibla_compass_title">Kompas Kiblat</string>
+    <string name="qibla_azimuth_sub_default">Arah Barat Laut dari Utara Sejati</string>
+    <string name="kaaba_distance_label">Jarak ke Ka\'bah</string>
+    <string name="next_prayer_label">Sholat Berikutnya</string>
+    <string name="align_qibla_prompt">Putar Perangkat ke Arah Kiblat</string>
+    <string name="aligned_qibla_status">Terkalibrasi • Arah Tepat</string>
+    <string name="btn_calibrate">Kalibrasi</string>
+    <string name="btn_simulate_rotate">Simulasi Putar</string>
+
+    <!-- Halaman Kalender Hijriah -->
+    <string name="day_sun">Aha</string>
+    <string name="day_mon">Sen</string>
+    <string name="day_tue">Sel</string>
+    <string name="day_wed">Rab</string>
+    <string name="day_thu">Kam</string>
+    <string name="day_fri">Jum</string>
+    <string name="day_sat">Sab</string>
+    <string name="legend_today">Hari Ini</string>
+    <string name="legend_islamic_holiday">Hari Besar Islam</string>
+    <string name="events_section_title">Hari Besar &amp; Peristiwa</string>
+    <string name="hijri_date_toast">Tanggal Hijriah: %1$d</string>
+    <string name="calendar_fetch_error">Gagal mengambil data kalender</string>
+    <string name="connection_error">Koneksi terganggu</string>
+    <string name="islamic_holiday_badge">Hari Besar</string>
+
+    <!-- Dialog Pengaturan (Settings) -->
+    <string name="settings_title">Pengaturan</string>
+    <string name="settings_theme_title">Tema Aplikasi</string>
+    <string name="theme_system">Ikuti Sistem</string>
+    <string name="theme_light">Mode Terang</string>
+    <string name="theme_dark">Mode Gelap</string>
+    <string name="settings_language_title">Bahasa</string>
+    <string name="btn_apply">Simpan</string>
+    <string name="btn_cancel">Batal</string>
 </resources>

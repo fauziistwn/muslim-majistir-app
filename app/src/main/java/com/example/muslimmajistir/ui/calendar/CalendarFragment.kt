@@ -8,20 +8,20 @@ import android.widget.Toast
 import androidx.fragment.app.Fragment
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
+import com.example.muslimmajistir.R
 import com.example.muslimmajistir.api.ApiConfig
+import com.example.muslimmajistir.data.model.CalendarDay
+import com.example.muslimmajistir.data.model.IslamicEvent
 import com.example.muslimmajistir.databinding.FragmentCalendarBinding
+import com.example.muslimmajistir.model.AladhanCalendarResponse
+import com.example.muslimmajistir.model.CalendarData
 import com.example.muslimmajistir.utils.LocationHelper
+import com.example.muslimmajistir.utils.SettingsDialogHelper
 import retrofit2.Call
 import retrofit2.Callback
 import retrofit2.Response
 import java.util.Calendar
-
-// Import data model dari package com.example.muslimmajistir.model
-import com.example.muslimmajistir.model.AladhanTimingsResponse
-import com.example.muslimmajistir.model.AladhanCalendarResponse
-import com.example.muslimmajistir.model.CalendarData
-import com.example.muslimmajistir.data.model.CalendarDay
-import com.example.muslimmajistir.data.model.IslamicEvent
+import java.util.Locale
 
 class CalendarFragment : Fragment() {
 
@@ -33,13 +33,16 @@ class CalendarFragment : Fragment() {
     private var currentYear = calendar.get(Calendar.YEAR)
     private var currentMonth = calendar.get(Calendar.MONTH) + 1
 
-    private var userLat = -6.9175
-    private var userLng = 107.6191
+    private var userLat = LocationHelper.DEFAULT_LAT
+    private var userLng = LocationHelper.DEFAULT_LNG
+    private var loadedLat: Double? = null
+    private var loadedLng: Double? = null
+    private var loadedIsCustom: Boolean? = null
 
     // 1. Memory Cache agar saat pindah bulan tidak me-load internet terus menerus
     private val memoryCache = HashMap<String, List<CalendarData>>()
 
-    // 2. Reference untuk membatal request API sebelumnya jika user pencet panah bertubi-tubi
+    // 2. Reference untuk membatalkan request API sebelumnya jika user pencet panah bertubi-tubi
     private var activeCall: Call<AladhanCalendarResponse>? = null
 
     // 3. Reuse Single Instance Adapters
@@ -60,11 +63,11 @@ class CalendarFragment : Fragment() {
         locationHelper = LocationHelper(requireContext())
         setupRecyclerViews()
 
-        locationHelper.getUserLocation { lat, lng, _ ->
-            userLat = lat
-            userLng = lng
-            loadCalendarForMonth(currentYear, currentMonth)
+        binding.btnSettings.setOnClickListener {
+            SettingsDialogHelper.show(requireContext())
         }
+
+        fetchActiveLocationAndLoadCalendar()
 
         binding.btnPrevMonth.setOnClickListener {
             if (currentMonth == 1) {
@@ -87,10 +90,43 @@ class CalendarFragment : Fragment() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (!::locationHelper.isInitialized || loadedIsCustom == null) return
+
+        val currentCustom = locationHelper.isUsingCustomLocation()
+        val savedCoords = locationHelper.getSavedCustomCoordinates()
+        val hasChanged = if (currentCustom && savedCoords != null) {
+            loadedIsCustom != true || loadedLat != savedCoords.first || loadedLng != savedCoords.second
+        } else {
+            loadedIsCustom == true
+        }
+
+        if (hasChanged) {
+            fetchActiveLocationAndLoadCalendar()
+        }
+    }
+
+    private fun fetchActiveLocationAndLoadCalendar() {
+        locationHelper.getActiveLocation { lat, lng, isCustom, _ ->
+            if (_binding == null) return@getActiveLocation
+            userLat = lat
+            userLng = lng
+            loadedLat = lat
+            loadedLng = lng
+            loadedIsCustom = isCustom
+            loadCalendarForMonth(currentYear, currentMonth)
+        }
+    }
+
     private fun setupRecyclerViews() {
         gridAdapter = CalendarDayAdapter(emptyList()) { selectedDay ->
             selectedDay.hijriDay?.let { day ->
-                Toast.makeText(requireContext(), "Tanggal Hijriah: $day", Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    requireContext(),
+                    getString(R.string.hijri_date_toast, day),
+                    Toast.LENGTH_SHORT
+                ).show()
             }
         }
         binding.rvCalendarGrid.apply {
@@ -106,7 +142,8 @@ class CalendarFragment : Fragment() {
     }
 
     private fun loadCalendarForMonth(year: Int, month: Int) {
-        val cacheKey = "$year-$month"
+        val coordKey = String.format(Locale.US, "%.2f,%.2f", userLat, userLng)
+        val cacheKey = "$year-$month-$coordKey"
 
         // Cek Cache memori terlebih dahulu
         if (memoryCache.containsKey(cacheKey)) {
@@ -126,25 +163,32 @@ class CalendarFragment : Fragment() {
                 call: Call<AladhanCalendarResponse>,
                 response: Response<AladhanCalendarResponse>
             ) {
-                if (_binding == null) return // Mencegah crash jika fragment sudah di-close
+                if (_binding == null) return
                 setLoadingState(false)
 
                 if (response.isSuccessful && response.body() != null) {
                     val dataList = response.body()!!.data
                     if (dataList.isNotEmpty()) {
-                        memoryCache[cacheKey] = dataList // Simpan ke cache
+                        memoryCache[cacheKey] = dataList
                         renderCalendarData(dataList)
                     }
                 } else {
-                    Toast.makeText(context, "Gagal mengambil data kalender", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(
+                        requireContext(),
+                        getString(R.string.calendar_fetch_error),
+                        Toast.LENGTH_SHORT
+                    ).show()
                 }
             }
 
             override fun onFailure(call: Call<AladhanCalendarResponse>, t: Throwable) {
-                if (call.isCanceled) return // Jangan tampilkan error jika dibatalkan secara sengaja
-                if (_binding == null) return
+                if (call.isCanceled || _binding == null) return
                 setLoadingState(false)
-                Toast.makeText(context, "Koneksi terganggu", Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    requireContext(),
+                    getString(R.string.connection_error),
+                    Toast.LENGTH_SHORT
+                ).show()
             }
         })
     }
@@ -164,12 +208,11 @@ class CalendarFragment : Fragment() {
         // Hitung sel kosong offset hari pertama (Aha = 0, Sen = 1, Sel = 2, dst)
         val cal = Calendar.getInstance()
         cal.set(currentYear, currentMonth - 1, 1)
-        val dayOfWeek = cal.get(Calendar.DAY_OF_WEEK) // 1 = Sunday
+        val dayOfWeek = cal.get(Calendar.DAY_OF_WEEK)
         val startOffset = dayOfWeek - 1
 
         val dayList = mutableListOf<CalendarDay>()
 
-        // Sel kosong sebelum tanggal 1
         for (i in 0 until startOffset) {
             dayList.add(CalendarDay(null, null))
         }
@@ -180,6 +223,8 @@ class CalendarFragment : Fragment() {
         val todayDay = todayCalendar.get(Calendar.DAY_OF_MONTH)
         val todayMonth = todayCalendar.get(Calendar.MONTH) + 1
         val todayYear = todayCalendar.get(Calendar.YEAR)
+
+        val holidayBadge = getString(R.string.islamic_holiday_badge)
 
         dataList.forEach { item ->
             val gregDay = item.date.gregorian.day.toIntOrNull() ?: 1
@@ -198,13 +243,12 @@ class CalendarFragment : Fragment() {
                         monthShort = hijriMonthName.take(3),
                         title = holidayName,
                         dateGregorianStr = item.date.readable,
-                        badgeCategory = "Hari Besar"
+                        badgeCategory = holidayBadge
                     )
                 )
             }
         }
 
-        // Cukup submit data ke adapter yang sudah ada
         gridAdapter.updateData(dayList)
         eventsAdapter.updateData(islamicEvents)
     }

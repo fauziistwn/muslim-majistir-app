@@ -14,6 +14,7 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.Fragment
 import androidx.recyclerview.widget.LinearLayoutManager
+import com.example.muslimmajistir.R
 import com.example.muslimmajistir.api.ApiConfig
 import com.example.muslimmajistir.data.model.NotificationMode
 import com.example.muslimmajistir.data.model.PrayerItem
@@ -22,6 +23,7 @@ import com.example.muslimmajistir.databinding.FragmentPrayerBinding
 import com.example.muslimmajistir.model.AladhanTimingsResponse
 import com.example.muslimmajistir.utils.AdhanNotificationHelper
 import com.example.muslimmajistir.utils.LocationHelper
+import com.example.muslimmajistir.utils.SettingsDialogHelper
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import retrofit2.Call
 import retrofit2.Callback
@@ -94,6 +96,10 @@ class PrayerFragment : Fragment() {
 
         setupRecyclerView()
 
+        binding.btnSettings.setOnClickListener {
+            SettingsDialogHelper.show(requireContext())
+        }
+
         binding.pillLocation.setOnClickListener {
             if (locationHelper.isUsingCustomLocation()) {
                 MaterialAlertDialogBuilder(requireContext())
@@ -149,7 +155,7 @@ class PrayerFragment : Fragment() {
 
     private fun detectLocationAndFetchPrayerTimes() {
         showLoading(true)
-        binding.tvLocation.text = "Mendeteksi lokasi..."
+        binding.tvLocation.text = getString(R.string.detecting_location)
 
         locationHelper.getActiveLocation { lat, lng, isCustom, isGpsSuccess ->
             if (_binding == null) return@getActiveLocation
@@ -167,7 +173,7 @@ class PrayerFragment : Fragment() {
                     resolveAddressName(lat, lng, isCustom)
                 }
             } else {
-                binding.tvLocation.text = "Bandung, Jawa Barat (Default)"
+                binding.tvLocation.text = getString(R.string.default_location_bandung)
             }
 
             fetchRealPrayerTimes()
@@ -224,10 +230,10 @@ class PrayerFragment : Fragment() {
             rvPrayerTimes.visibility = if (isLoading) View.GONE else View.VISIBLE
 
             if (isLoading) {
-                tvHijriDate.text = "Memuat..."
+                tvHijriDate.text = getString(R.string.loading_text)
                 tvNextPrayerTime.text = "--:--"
-                tvHeroCountdown.text = "Memuat..."
-                tvHeroSubtitle.text = "Harap tunggu..."
+                tvHeroCountdown.text = getString(R.string.loading_text)
+                tvHeroSubtitle.text = getString(R.string.please_wait)
             }
         }
     }
@@ -323,8 +329,8 @@ class PrayerFragment : Fragment() {
                     if (_binding == null) return
                     showLoading(false)
                     binding.tvHijriDate.text = "-"
-                    binding.tvHeroCountdown.text = "Offline"
-                    binding.tvHeroSubtitle.text = "Periksa koneksi internet Anda"
+                    binding.tvHeroCountdown.text = getString(R.string.offline_status)
+                    binding.tvHeroSubtitle.text = getString(R.string.check_internet)
                     Toast.makeText(context, "Error koneksi", Toast.LENGTH_SHORT).show()
                 }
             })
@@ -388,10 +394,13 @@ class PrayerFragment : Fragment() {
         }
 
         val activeItem = updatedList.firstOrNull { it.isActive } ?: updatedList[0]
-        val prefixLabel = if (isFarduPrayer(activeItem.name)) "Sholat" else "Waktu"
 
         binding.tvNextPrayerTime.text = "${activeItem.time} $tzLabel"
-        binding.tvHeroSubtitle.text = "$prefixLabel ${activeItem.name} • Siapkan diri untuk beribadah"
+        binding.tvHeroSubtitle.text = if (isFarduPrayer(activeItem.name)) {
+            getString(R.string.hero_subtitle_prayer, activeItem.name)
+        } else {
+            getString(R.string.hero_subtitle_time, activeItem.name)
+        }
 
         prayerList.clear()
         prayerList.addAll(updatedList)
@@ -414,8 +423,8 @@ class PrayerFragment : Fragment() {
                     val minutes = (totalSec % 3600) / 60
                     val seconds = totalSec % 60
 
-                    _binding?.tvHeroCountdown?.text = String.format(
-                        "%s dalam %02d:%02d:%02d", nextPrayerName, hours, minutes, seconds
+                    _binding?.tvHeroCountdown?.text = getString(
+                        R.string.countdown_format, nextPrayerName, hours, minutes, seconds
                     )
                     handler.postDelayed(this, 1000)
                 } else {
@@ -461,7 +470,7 @@ class PrayerFragment : Fragment() {
                 ).show()
                 dialog.dismiss()
             }
-            .setNegativeButton("Batal") { dialog, _ ->
+            .setNegativeButton(getString(R.string.btn_cancel)) { dialog, _ ->
                 dialog.dismiss()
             }
             .show()

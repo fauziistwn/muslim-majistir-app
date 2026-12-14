@@ -3,20 +3,20 @@
     <item
         android:id="@+id/navigation_prayer"
         android:icon="@android:drawable/ic_menu_today"
-        android:title="Jadwal Sholat" />
+        android:title="@string/nav_prayer" />
 
     <item
         android:id="@+id/navigation_calendar"
         android:icon="@android:drawable/ic_menu_my_calendar"
-        android:title="Hijriah" />
+        android:title="@string/nav_calendar" />
 
     <item
         android:id="@+id/navigation_compass"
         android:icon="@android:drawable/ic_menu_compass"
-        android:title="Kiblat" />
+        android:title="@string/nav_compass" />
 
     <item
         android:id="@+id/navigation_map"
         android:icon="@android:drawable/ic_menu_mapmode"
-        android:title="Peta" />
+        android:title="@string/nav_map" />
 </menu>
