@@ -1,5 +1,6 @@
 package com.example.muslimmajistir.ui.calendar
 
+import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -15,8 +16,8 @@ import com.example.muslimmajistir.data.model.IslamicEvent
 import com.example.muslimmajistir.databinding.FragmentCalendarBinding
 import com.example.muslimmajistir.model.AladhanCalendarResponse
 import com.example.muslimmajistir.model.CalendarData
+import com.example.muslimmajistir.ui.settings.SettingsActivity
 import com.example.muslimmajistir.utils.LocationHelper
-import com.example.muslimmajistir.utils.SettingsDialogHelper
 import retrofit2.Call
 import retrofit2.Callback
 import retrofit2.Response
@@ -64,7 +65,7 @@ class CalendarFragment : Fragment() {
         setupRecyclerViews()
 
         binding.btnSettings.setOnClickListener {
-            startActivity(android.content.Intent(requireContext(), com.example.muslimmajistir.ui.settings.SettingsActivity::class.java))
+            startActivity(Intent(requireContext(), SettingsActivity::class.java))
         }
 
         fetchActiveLocationAndLoadCalendar()
@@ -107,9 +108,16 @@ class CalendarFragment : Fragment() {
         }
     }
 
+    override fun onHiddenChanged(hidden: Boolean) {
+        super.onHiddenChanged(hidden)
+        if (!hidden) {
+            onResume()
+        }
+    }
+
     private fun fetchActiveLocationAndLoadCalendar() {
         locationHelper.getActiveLocation { lat, lng, isCustom, _ ->
-            if (_binding == null) return@getActiveLocation
+            if (!isAdded || _binding == null) return@getActiveLocation
             userLat = lat
             userLng = lng
             loadedLat = lat
@@ -122,11 +130,13 @@ class CalendarFragment : Fragment() {
     private fun setupRecyclerViews() {
         gridAdapter = CalendarDayAdapter(emptyList()) { selectedDay ->
             selectedDay.hijriDay?.let { day ->
-                Toast.makeText(
-                    requireContext(),
-                    getString(R.string.hijri_date_toast, day),
-                    Toast.LENGTH_SHORT
-                ).show()
+                context?.let {
+                    Toast.makeText(
+                        it,
+                        getString(R.string.hijri_date_toast, day),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
             }
         }
         binding.rvCalendarGrid.apply {
@@ -163,7 +173,7 @@ class CalendarFragment : Fragment() {
                 call: Call<AladhanCalendarResponse>,
                 response: Response<AladhanCalendarResponse>
             ) {
-                if (_binding == null) return
+                if (!isAdded || _binding == null) return
                 setLoadingState(false)
 
                 if (response.isSuccessful && response.body() != null) {
@@ -173,22 +183,26 @@ class CalendarFragment : Fragment() {
                         renderCalendarData(dataList)
                     }
                 } else {
-                    Toast.makeText(
-                        requireContext(),
-                        getString(R.string.calendar_fetch_error),
-                        Toast.LENGTH_SHORT
-                    ).show()
+                    context?.let {
+                        Toast.makeText(
+                            it,
+                            getString(R.string.calendar_fetch_error),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
                 }
             }
 
             override fun onFailure(call: Call<AladhanCalendarResponse>, t: Throwable) {
-                if (call.isCanceled || _binding == null) return
+                if (call.isCanceled || !isAdded || _binding == null) return
                 setLoadingState(false)
-                Toast.makeText(
-                    requireContext(),
-                    getString(R.string.connection_error),
-                    Toast.LENGTH_SHORT
-                ).show()
+                context?.let {
+                    Toast.makeText(
+                        it,
+                        getString(R.string.connection_error),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
             }
         })
     }

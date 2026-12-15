@@ -142,6 +142,13 @@ class PrayerFragment : Fragment() {
         }
     }
 
+    override fun onHiddenChanged(hidden: Boolean) {
+        super.onHiddenChanged(hidden)
+        if (!hidden) {
+            onResume()
+        }
+    }
+
     private fun requestAppPermissions() {
         showLoading(true)
         val permissionsToRequest = mutableListOf(
